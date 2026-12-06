@@ -144,6 +144,42 @@ $$;
 revoke all on function regenerate_tasks(uuid, date, jsonb) from public, anon, authenticated;
 grant execute on function regenerate_tasks(uuid, date, jsonb) to service_role;
 
+-- Atomic move of rescheduled tasks used by POST /api/tasks/reschedule:
+-- updates each task's date/times only when it belongs to the user.
+create or replace function move_tasks(
+  p_user_id uuid,
+  p_moves jsonb
+) returns integer
+language plpgsql
+set search_path = public
+as $$
+declare
+  moved integer := 0;
+  t jsonb;
+begin
+  -- lock the user row so concurrent reschedules serialize
+  perform 1 from users where id = p_user_id for update;
+  if not found then
+    raise exception 'user not found: %', p_user_id;
+  end if;
+
+  for t in select * from jsonb_array_elements(p_moves) loop
+    update tasks
+    set scheduled_date = (t->>'date')::date,
+        start_time = (t->>'start')::time,
+        end_time = (t->>'end')::time
+    where id = (t->>'id')::uuid
+      and user_id = p_user_id;
+    moved := moved + 1;
+  end loop;
+
+  return moved;
+end;
+$$;
+
+revoke all on function move_tasks(uuid, jsonb) from public, anon, authenticated;
+grant execute on function move_tasks(uuid, jsonb) to service_role;
+
 -- Row Level Security: enabled on all tables, no policies.
 -- All access goes through the Next.js API routes using the
 -- server-only service role key, which bypasses RLS.
