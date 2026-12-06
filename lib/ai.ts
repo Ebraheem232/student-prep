@@ -1,4 +1,4 @@
-const MODEL = process.env.ILMU_MODEL ?? "glm-4.7";
+const MODEL = process.env.ILMU_MODEL ?? "ilmu-glm-5.3-flash";
 
 const BASE_URL = process.env.ILMU_BASE_URL;
 const API_KEY = process.env.ILMU_API_KEY;
