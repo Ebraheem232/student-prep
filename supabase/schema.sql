@@ -81,3 +81,10 @@ alter table busy_slots   enable row level security;
 alter table resources    enable row level security;
 alter table tasks        enable row level security;
 alter table sim_attempts enable row level security;
+
+-- Grants for the service_role (used by the Next.js API routes).
+-- Without these, service_role queries fail with 42501 permission denied.
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to service_role;
