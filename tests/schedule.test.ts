@@ -104,7 +104,7 @@ describe("schedule", () => {
     for (const t of tasks) {
       perDay.set(t.date, (perDay.get(t.date) ?? 0) + t.effectiveHours);
     }
-    for (const [date, h] of perDay) {
+    for (const [date, h] of Array.from(perDay)) {
       expect(h).toBeLessThanOrEqual(3.001);
       expect(h).toBeGreaterThan(0);
     }
@@ -134,7 +134,7 @@ describe("schedule", () => {
     for (const t of week1) {
       perDay.set(t.date, (perDay.get(t.date) ?? 0) + t.effectiveHours);
     }
-    for (const [date, h] of perDay) {
+    for (const [date, h] of Array.from(perDay)) {
       expect(h).toBeLessThanOrEqual(3.001);
     }
     const totalWeek1 = week1.reduce((s, t) => s + t.effectiveHours, 0);
@@ -177,7 +177,7 @@ describe("schedule", () => {
     );
     // both resources get scheduled on future Fridays, not the start week;
     // with the 2h session cap each 3h resource splits into 2 sessions
-    const uniqueIds = [...new Set(tasks.map((t) => t.resourceId))];
+    const uniqueIds = Array.from(new Set(tasks.map((t) => t.resourceId)));
     expect(uniqueIds.sort()).toEqual(["one", "two"]);
     expect(tasks.every((t) => t.date >= "2026-12-11")).toBe(true);
   });
