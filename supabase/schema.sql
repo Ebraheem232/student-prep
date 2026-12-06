@@ -73,6 +73,36 @@ create index if not exists busy_slots_user_id_idx on busy_slots (user_id);
 create index if not exists tasks_user_id_date_idx on tasks (user_id, scheduled_date);
 create index if not exists sim_attempts_user_id_idx on sim_attempts (user_id);
 
+-- Atomic replace of a user's busy slots (delete + insert in one transaction),
+-- used by POST /api/busy-slots.
+create or replace function replace_busy_slots(
+  p_user_id uuid,
+  p_slots jsonb
+) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- caller must exist
+  if not exists (select 1 from users where id = p_user_id) then
+    raise exception 'user not found: %', p_user_id;
+  end if;
+
+  delete from busy_slots where user_id = p_user_id;
+
+  insert into busy_slots (user_id, day, start_time, end_time)
+  select
+    p_user_id,
+    (s->>'day')::int,
+    (s->>'start_time')::time,
+    (s->>'end_time')::time
+  from jsonb_array_elements(p_slots) as s;
+end;
+$$;
+
+grant execute on function replace_busy_slots(uuid, jsonb) to service_role;
+
 -- Row Level Security: enabled on all tables, no policies.
 -- All access goes through the Next.js API routes using the
 -- server-only service role key, which bypasses RLS.
