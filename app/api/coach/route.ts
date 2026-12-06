@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
-import { chatJson, AiConfigError } from "@/lib/ai";
+import { chat, AiConfigError } from "@/lib/ai";
 import { getScenario } from "@/lib/scenarios";
 
 export const dynamic = "force-dynamic";
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     let result: CoachResult;
     try {
       const raw = await withTimeout(
-        chatJson<string>([
+        chat([
           { role: "system", content: SYSTEM_PROMPT },
           {
             role: "user",
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
       if (first instanceof AiConfigError) throw first;
       console.error("[api/coach] first attempt failed, retrying once:", String(first).slice(0, 200));
       const raw = await withTimeout(
-        chatJson<string>([
+        chat([
           { role: "system", content: SYSTEM_PROMPT },
           {
             role: "user",
