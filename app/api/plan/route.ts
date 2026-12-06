@@ -3,6 +3,7 @@ import { getSupabase } from "@/lib/db";
 import { computeGaps } from "@/lib/gaps";
 import { schedule } from "@/lib/schedule";
 import { todayInKl } from "@/lib/timezone";
+import { Temporal } from "@js-temporal/polyfill";
 import { BusySlot, Resource, ScheduledTask } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
     // kept tasks: done tasks from today onward must not be double-booked
     const { data: rawDone, error: doneErr } = await sb
       .from("tasks")
-      .select("scheduled_date, start_time, end_time")
+      .select("resource_id, scheduled_date, start_time, end_time, effective_hours, status")
       .eq("user_id", userId)
       .eq("status", "done")
       .gte("scheduled_date", today.toString());
@@ -128,7 +129,43 @@ export async function POST(req: NextRequest) {
       end: String(t.end_time).slice(0, 5),
     }));
 
-    const scheduled = schedule(resources, gaps, weeklyHours, today, targetRole);
+    // ALL done hours per resource: a resource is skipped on regen only when
+    // every one of its effective hours has been completed
+    const { data: rawDoneAll, error: doneAllErr } = await sb
+      .from("tasks")
+      .select("resource_id, scheduled_date, effective_hours")
+      .eq("user_id", userId)
+      .eq("status", "done");
+    if (doneAllErr) throw doneAllErr;
+
+    const doneHoursByResource = new Map<string, number>();
+    const doneHoursByWeek = new Map<string, number>();
+    for (const t of rawDoneAll ?? []) {
+      doneHoursByResource.set(
+        t.resource_id,
+        (doneHoursByResource.get(t.resource_id) ?? 0) + Number(t.effective_hours),
+      );
+      // done hours in the current week count toward that week's cap
+      const date = Temporal.PlainDate.from(String(t.scheduled_date));
+      const weekKey = date.subtract({ days: date.dayOfWeek - 1 }).toString();
+      const withinHorizon = weekKey >= today.subtract({ days: today.dayOfWeek - 1 }).toString();
+      if (withinHorizon) {
+        doneHoursByWeek.set(
+          weekKey,
+          (doneHoursByWeek.get(weekKey) ?? 0) + Number(t.effective_hours),
+        );
+      }
+    }
+
+    const scheduled = schedule(
+      resources,
+      gaps,
+      weeklyHours,
+      today,
+      targetRole,
+      doneHoursByResource,
+      doneHoursByWeek,
+    );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
     // idempotent regenerate: delete todo >= today, insert new, keep done

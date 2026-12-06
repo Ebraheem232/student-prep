@@ -172,6 +172,57 @@ describe("schedule", () => {
     const tasks = schedule([makeResource("r", "course", 1)], gaps, 40, MONDAY, "Software Developer");
     expect(tasks).toHaveLength(0);
   });
+
+  it("skips resources whose effective hours are fully done, keeps partially-done ones", () => {
+    const gaps: Gap[] = [
+      { day: 0, start: "14:00", end: "18:00", minutes: 240 },
+      { day: 1, start: "14:00", end: "18:00", minutes: 240 },
+    ];
+    // two 4h courses = 4h effective each
+    const done = new Map<string, number>([
+      ["full", 4], // completely done
+      ["half", 2], // half done
+    ]);
+    const tasks = schedule(
+      [makeResource("full", "course", 4), makeResource("half", "course", 4)],
+      gaps,
+      40,
+      MONDAY,
+      "Software Developer",
+      done,
+    );
+    expect(tasks.every((t) => t.resourceId !== "full")).toBe(true);
+    const halfTotal = tasks
+      .filter((t) => t.resourceId === "half")
+      .reduce((s, t) => s + t.effectiveHours, 0);
+    expect(halfTotal).toBeCloseTo(2, 2); // only the remaining 2h
+  });
+
+  it("counts already-done hours toward the weekly cap", () => {
+    // one 6h gap every day; cap 8h; 3h already done this week
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "14:00",
+      end: "20:00",
+      minutes: 360,
+    }));
+    const doneHoursByWeek = new Map<string, number>([
+      [MONDAY.toString(), 3],
+    ]);
+    const tasks = schedule(
+      [makeResource("a", "course", 50)],
+      gaps,
+      8,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      doneHoursByWeek,
+    );
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const hoursWeek1 = week1.reduce((s, t) => s + t.effectiveHours, 0);
+    // 3h already done + newly scheduled must stay within the 8h cap
+    expect(hoursWeek1).toBeLessThanOrEqual(8 - 3);
+  });
 });
 
 describe("reschedule", () => {

@@ -43,9 +43,14 @@ export interface ScheduleOptions {
 /**
  * Place resources into gaps:
  * - filter by target role, ordered by type (course, lab, article, video) then hours
+ * - skip resources already completed (all effective hours done)
  * - split long tasks across gaps; a task needs a >= 30 min slot to start
- * - never schedule more than weeklyHours per ISO week (Mon-Sun)
+ * - never schedule more than weeklyHours per ISO week (Mon-Sun), counting
+ *   already-done hours from prior weeks' tasks toward the cap
  * - leftovers overflow to later days within the 4-week horizon
+ *
+ * doneHoursByResource: effective hours already completed per resource id.
+ *   A resource is treated as complete only when ALL its effective hours are done.
  */
 export function schedule(
   resources: Resource[],
@@ -53,6 +58,8 @@ export function schedule(
   weeklyHours: number,
   startDate: Temporal.PlainDate,
   targetRole: string,
+  doneHoursByResource: Map<string, number> = new Map(),
+  doneHoursByWeek: Map<string, number> = new Map(),
 ): ScheduledTask[] {
   const pool = resources
     .filter((r) => r.roleTags.includes(targetRole))
@@ -62,11 +69,18 @@ export function schedule(
       if (d !== 0) return d;
       return a.baseHours - b.baseHours;
     })
-    .map((r) => ({ id: r.id, remaining: effectiveHours(r.baseHours, r.type) }));
+    .map((r) => {
+      const total = effectiveHours(r.baseHours, r.type);
+      const done = doneHoursByResource.get(r.id) ?? 0;
+      return { id: r.id, remaining: Math.max(0, Math.round((total - done) * 100) / 100) };
+    })
+    // fully-completed resources leave the pool entirely
+    .filter((item) => item.remaining > 0);
 
   const days = daysFromGaps(gaps, startDate);
-  // weekly budget keyed by ISO week start (Monday) date string
-  const weeklyBudget = new Map<string, number>();
+  // weekly budget keyed by ISO week start (Monday) date string;
+  // pre-loaded with hours already completed this week so the cap counts them
+  const weeklyBudget = new Map<string, number>(doneHoursByWeek);
   const tasks: ScheduledTask[] = [];
 
   for (const { date, gaps: dayGaps } of days) {
