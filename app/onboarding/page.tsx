@@ -102,7 +102,7 @@ export default function Onboarding() {
     <div className="mx-auto max-w-xl py-4">
       <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Let's build your plan
+          Let&apos;s build your plan
         </h1>
         <p className="mt-2 text-sm text-muted">
           Two minutes now, a realistic four-week plan after.

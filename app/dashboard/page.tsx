@@ -192,32 +192,47 @@ export default function Dashboard() {
   const upcomingEnd = today ? addDays(today, 7) : "";
   const upcoming = tasks.filter((t) => t.date > upcomingStart && t.date <= upcomingEnd);
 
+  const upcomingByDay = (() => {
+    const byDay = new Map<string, Task[]>();
+    for (const t of upcoming) {
+      const list = byDay.get(t.date) ?? [];
+      list.push(t);
+      byDay.set(t.date, list);
+    }
+    return Array.from(byDay.entries()).map(([date, items]) => ({ date, items }));
+  })();
+
+  const firstName =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("student-prep:userName") ?? "there"
+      : "there";
+
+  function greeting(): string {
+    const h = new Date().getHours();
+    if (h < 12) return "Good morning";
+    if (h < 18) return "Good afternoon";
+    return "Good evening";
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">Dashboard</h1>
-          <p className="mt-1 text-slate-700 dark:text-slate-300">Dates and times are in Malaysia time (Asia/Kuala_Lumpur).</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{greeting()}, {firstName}</h1>
+          <p className="mt-1 text-sm text-muted">All times are Malaysia time (Asia/Kuala_Lumpur).</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={regenerate}
             disabled={busy !== null}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
             {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
           </button>
           <button
-            onClick={rescheduleMissed}
-            disabled={busy !== null}
-            className="rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
-          </button>
-          <button
             onClick={emailPlan}
             disabled={busy !== null}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
           >
             {busy === "email" ? "Sending…" : "Email my action plan"}
           </button>
@@ -225,114 +240,185 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-300 dark:border-red-800 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300 dark:border-red-800">
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {notice}
         </div>
       )}
       {emailNotice && (
-        <div className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
+        <div className="rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
           {emailNotice}
         </div>
       )}
 
       {tasks.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <p className="text-slate-700 dark:text-slate-300">No plan yet.</p>
-          <Link href="/timetable" className="mt-2 inline-block font-semibold text-indigo-700 underline dark:text-indigo-400">
-            Mark your timetable and generate a plan →
+        <div className="rounded-2xl border border-line bg-card px-4 py-12 text-center shadow-sm dark:shadow-none">
+          <svg viewBox="0 0 24 24" className="mx-auto h-10 w-10 text-muted/60" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="17" rx="2" />
+            <path d="M8 2v4M16 2v4M3 9h18" strokeLinecap="round" />
+          </svg>
+          <p className="mt-4 text-sm text-muted">No plan yet — start by painting your timetable.</p>
+          <Link
+            href="/timetable"
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          >
+            Build my plan
           </Link>
         </div>
       ) : (
         <>
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <h2 className="font-semibold text-slate-900 dark:text-slate-50">Career-readiness progress</h2>
+          <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none sm:p-6">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-ink">Career readiness</h2>
+              <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{pct}% ready</span>
+            </div>
             <div
-              className="mt-3 h-4 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+              className="mt-3 h-3.5 w-full overflow-hidden rounded-full bg-line"
               role="progressbar"
               aria-valuenow={pct}
               aria-valuemin={0}
               aria-valuemax={100}
+              aria-label="Career readiness progress"
             >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-200 dark:from-indigo-400 dark:to-sky-400"
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
-              {pct}% — {doneHours.toFixed(1)}h done of {totalHours.toFixed(1)}h effective study
-              time in your 4-week plan.
+            <p className="mt-2.5 text-sm text-muted">
+              {doneHours.toFixed(1)} of {totalHours.toFixed(1)} hours done across your 4-week plan.
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-50">
-              Today{today ? ` — ${formatDate(today)}` : ""}
-            </h2>
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-ink">
+                Today{today ? ` · ${formatDate(today)}` : ""}
+              </h2>
+              <button
+                onClick={rescheduleMissed}
+                disabled={busy !== null}
+                className="min-h-9 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
+              >
+                {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
+              </button>
+            </div>
             {todayTasks.length === 0 ? (
-              <p className="px-4 py-6 text-center text-slate-700 dark:text-slate-300">
-                No tasks today. Enjoy the break, or reschedule missed tasks.
-              </p>
+              <div className="rounded-2xl border border-dashed border-line bg-card px-4 py-8 text-center text-sm text-muted dark:bg-transparent">
+                Nothing scheduled today. Enjoy the break.
+              </div>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+              <ol className="relative space-y-3 border-l-2 border-line pl-5">
                 {todayTasks.map((t) => (
-                  <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                    <span className="font-mono text-sm text-slate-700 dark:text-slate-300">{t.start}–{t.end}</span>
-                    <a
-                      href={t.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through dark:text-slate-500" : "text-indigo-700 hover:text-indigo-900 dark:hover:text-indigo-300"}`}
-                    >
-                      {t.title}
-                    </a>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200">{t.type}</span>
-                    <span className="text-sm text-slate-700 dark:text-slate-300">{t.effective_hours}h</span>
-                    <button
-                      onClick={() => toggleDone(t)}
-                      className={`ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                  <li key={t.id} className="relative">
+                    <span
+                      className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 ${
                         t.status === "done"
-                          ? "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700"
+                          ? "border-emerald-500 bg-emerald-500"
+                          : "border-line bg-card"
                       }`}
-                    >
-                      {t.status === "done" ? "Undo" : "Mark done"}
-                    </button>
+                      aria-hidden="true"
+                    />
+                    <div className="rounded-2xl border border-line bg-card p-4 shadow-sm transition-colors duration-150 dark:shadow-none">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm text-muted">{t.start}–{t.end}</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                          {t.type}
+                        </span>
+                        <span className="text-xs text-muted">{t.effective_hours}h</span>
+                        <a
+                          href={t.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${t.title} (opens in a new tab)`}
+                          className="ml-auto rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-indigo-600 dark:hover:text-indigo-400"
+                        >
+                          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </a>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        <a
+                          href={t.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`text-sm font-medium underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
+                            t.status === "done"
+                              ? "text-muted line-through"
+                              : "text-indigo-700 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                          }`}
+                        >
+                          {t.title}
+                        </a>
+                        <button
+                          onClick={() => toggleDone(t)}
+                          className={`ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                            t.status === "done"
+                              ? "border border-line text-muted hover:border-emerald-400 hover:text-emerald-600 dark:hover:border-emerald-700 dark:hover:text-emerald-400"
+                              : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                          }`}
+                          aria-label={t.status === "done" ? `Undo ${t.title}` : `Mark ${t.title} done`}
+                        >
+                          {t.status === "done" ? (
+                            <>
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              Undo
+                            </>
+                          ) : (
+                            "Mark done"
+                          )}
+                        </button>
+                      </div>
+                    </div>
                   </li>
                 ))}
-              </ul>
+              </ol>
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-50">
-              Upcoming 7 days
-            </h2>
+          <section>
+            <h2 className="mb-3 text-base font-semibold text-ink">Upcoming</h2>
             {upcoming.length === 0 ? (
-              <p className="px-4 py-6 text-center text-slate-700 dark:text-slate-300">Nothing scheduled in the next 7 days.</p>
+              <div className="rounded-2xl border border-dashed border-line bg-card px-4 py-8 text-center text-sm text-muted dark:bg-transparent">
+                Nothing scheduled in the next 7 days.
+              </div>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
-                {upcoming.map((t) => (
-                  <li key={t.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
-                    <span className="w-16 text-sm text-slate-700 dark:text-slate-300">{formatDate(t.date)}</span>
-                    <span className="font-mono text-sm text-slate-700 dark:text-slate-300">{t.start}–{t.end}</span>
-                    <a
-                      href={t.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through dark:text-slate-500" : "text-indigo-700 hover:text-indigo-900 dark:hover:text-indigo-300"}`}
-                    >
-                      {t.title}
-                    </a>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200">{t.type}</span>
-                    <span className="text-sm text-slate-700 dark:text-slate-300">{t.effective_hours}h</span>
-                  </li>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {upcomingByDay.map(({ date, items }) => (
+                  <div key={date} className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                      {formatDate(date)}
+                    </h3>
+                    <ul className="mt-2 space-y-2">
+                      {items.map((t) => (
+                        <li key={t.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <span className="font-mono text-xs text-muted">{t.start}–{t.end}</span>
+                          <a
+                            href={t.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`text-sm underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
+                              t.status === "done"
+                                ? "text-muted line-through"
+                                : "text-indigo-700 dark:text-indigo-400"
+                            }`}
+                          >
+                            {t.title}
+                          </a>
+                          <span className="text-xs text-muted">{t.effective_hours}h</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </section>
         </>

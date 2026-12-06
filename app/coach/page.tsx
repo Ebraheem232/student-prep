@@ -63,6 +63,25 @@ function formatDate(iso: string): string {
   });
 }
 
+function ScoreBadge({ score }: { score: number }) {
+  const color =
+    score >= 8
+      ? "text-emerald-600 dark:text-emerald-400"
+      : score >= 5
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-rose-600 dark:text-rose-400";
+  return (
+    <div
+      className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-4 ${color}`}
+      role="img"
+      aria-label={`Score ${score} out of 10`}
+    >
+      <span className="text-xl font-bold leading-none">{score}</span>
+      <span className="text-[10px] font-medium">/10</span>
+    </div>
+  );
+}
+
 export default function Coach() {
   const router = useRouter();
   const [scenarioId, setScenarioId] = useState<string>(SCENARIOS[0].id);
@@ -72,6 +91,7 @@ export default function Coach() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const scenario = SCENARIOS.find((s) => s.id === scenarioId)!;
   const tooShort = reply.trim().length < 20;
@@ -103,6 +123,7 @@ export default function Coach() {
     setError(null);
     setRateLimited(false);
     setResult(null);
+    setCopied(false);
     setLoading(true);
     try {
       const res = await fetch("/api/coach", {
@@ -117,7 +138,6 @@ export default function Coach() {
         return;
       }
       setResult(data);
-      // refresh history
       const h = await fetch(
         `/api/coach/history?userId=${encodeURIComponent(userId)}`,
       ).then((r) => r.json());
@@ -129,23 +149,33 @@ export default function Coach() {
     }
   }
 
+  async function copyRewrite() {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.rewrite);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           AI Soft-Skill Coach
         </h1>
-        <p className="mt-1 text-slate-700 dark:text-slate-300">
-          Pick a workplace scenario, write your reply, and get an honest score
-          with a professional rewrite.
+        <p className="mt-1 text-sm text-muted">
+          Pick a scenario, write your reply, get an honest score and a
+          professional rewrite.
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <h2 className="font-semibold text-slate-900 dark:text-slate-50">
-          1. Choose a scenario
-        </h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      {/* scenario picker */}
+      <section>
+        <h2 className="mb-3 text-base font-semibold text-ink">1 · Choose a scenario</h2>
+        <div className="grid gap-2 sm:grid-cols-2">
           {SCENARIOS.map((s) => (
             <button
               key={s.id}
@@ -153,148 +183,150 @@ export default function Coach() {
                 setScenarioId(s.id);
                 setResult(null);
               }}
-              className={`rounded-lg border px-4 py-3 text-left text-sm font-medium transition ${
+              aria-pressed={scenarioId === s.id}
+              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 scenarioId === s.id
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-950 dark:text-indigo-200"
-                  : "border-slate-200 text-slate-700 hover:border-slate-300 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500"
+                  ? "border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/10"
+                  : "border-line bg-card hover:border-indigo-300 dark:hover:border-indigo-600"
               }`}
             >
-              {s.title}
+              <span className="text-sm font-semibold text-ink">{s.title}</span>
+              <p className="mt-1 line-clamp-2 text-xs text-muted">{s.situation}</p>
             </button>
           ))}
         </div>
-        <p className="mt-4 rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-          {scenario.situation}
-        </p>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold text-slate-900 dark:text-slate-50">
-            2. Write your reply
-          </h2>
-          <span
-            className={`text-sm ${
-              tooLong
-                ? "font-semibold text-red-600 dark:text-red-400"
-                : "text-slate-500 dark:text-slate-400"
-            }`}
-          >
-            {reply.length}/1500
-          </span>
+      {/* reply box */}
+      <section>
+        <h2 className="mb-3 text-base font-semibold text-ink">2 · Write your reply</h2>
+        <div className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none sm:p-5">
+          {/* manager message bubble */}
+          <div className="flex gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300" aria-hidden="true">
+              M
+            </div>
+            <div className="rounded-2xl rounded-tl-sm bg-slate-100 px-4 py-3 text-sm text-ink dark:bg-slate-700/60">
+              <p className="font-semibold">{scenario.title}</p>
+              <p className="mt-1 text-muted">{scenario.situation}</p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-baseline justify-between">
+            <label htmlFor="reply" className="text-sm font-medium text-ink">
+              Your reply
+            </label>
+            <span
+              className={`text-xs ${
+                tooLong
+                  ? "font-semibold text-rose-600 dark:text-rose-400"
+                  : "text-muted"
+              }`}
+            >
+              {reply.length}/1500
+            </span>
+          </div>
+          <textarea
+            id="reply"
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            rows={7}
+            maxLength={1600}
+            placeholder="Type your reply here…"
+            className="mt-2 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+          />
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              onClick={submit}
+              disabled={loading || tooShort || tooLong}
+              className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            >
+              {loading ? "Getting feedback…" : "Get feedback"}
+            </button>
+            {tooShort && reply.length > 0 && (
+              <span className="text-xs text-muted">Write at least 20 characters.</span>
+            )}
+          </div>
         </div>
-        <textarea
-          value={reply}
-          onChange={(e) => setReply(e.target.value)}
-          rows={8}
-          maxLength={1600}
-          placeholder="Type your reply here…"
-          className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-        />
-        <button
-          onClick={submit}
-          disabled={loading || tooShort || tooLong}
-          className="mt-4 w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-        >
-          {loading ? "Getting feedback…" : "Get feedback"}
-        </button>
-        {tooShort && reply.length > 0 && (
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Write at least 20 characters.
-          </p>
-        )}
       </section>
 
       {error && (
         <div
           role="alert"
-          className={`rounded-lg border px-3 py-2 text-sm ${
+          className={`rounded-xl border px-4 py-3 text-sm ${
             rateLimited
               ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-              : "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
+              : "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300"
           }`}
         >
           {error}
         </div>
       )}
 
+      {/* result */}
       {result && (
-        <section className="space-y-4 rounded-xl border border-indigo-200 bg-white p-5 shadow-sm dark:border-indigo-800 dark:bg-slate-800">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900 dark:text-slate-50">
-              {result.scenario_title}
-            </h2>
-            <div
-              className={`rounded-full px-4 py-1.5 text-lg font-bold ${
-                result.score >= 7
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                  : result.score >= 4
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                    : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-              }`}
-            >
-              {result.score}/10
+        <section className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none sm:p-6">
+          <div className="flex items-center gap-4">
+            <ScoreBadge score={result.score} />
+            <div>
+              <h2 className="text-base font-semibold text-ink">{result.scenario_title}</h2>
+              <p className="text-sm text-muted">Feedback</p>
             </div>
           </div>
+          <p className="mt-3 text-sm leading-relaxed text-ink">{result.feedback}</p>
 
-          <div>
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Feedback
-            </h3>
-            <p className="mt-1 text-slate-700 dark:text-slate-300">{result.feedback}</p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-600">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-line p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Your reply
               </h3>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">
-                {reply}
-              </p>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{reply}</p>
             </div>
-            <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-800 dark:bg-indigo-950">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
-                Professional rewrite
-              </h3>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
-                {result.rewrite}
-              </p>
+            <div className="relative rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-800 dark:bg-indigo-500/10">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                  Professional rewrite
+                </h3>
+                <button
+                  onClick={copyRewrite}
+                  aria-label="Copy rewrite to clipboard"
+                  className="rounded-lg border border-indigo-200 px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-100 dark:border-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
+                >
+                  {copied ? "Copied ✓" : "Copy"}
+                </button>
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-ink">{result.rewrite}</p>
             </div>
           </div>
         </section>
       )}
 
+      {/* history */}
       {history.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-50">
-            Your last attempts
+        <section className="rounded-2xl border border-line bg-card shadow-sm dark:shadow-none">
+          <h2 className="border-b border-line px-4 py-3 text-base font-semibold text-ink">
+            Recent attempts
           </h2>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+          <ul className="divide-y divide-line">
             {history.map((a) => (
-              <li key={a.id} className="px-4 py-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-medium text-slate-900 dark:text-slate-100">
-                    {a.scenario}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                      a.score >= 7
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-                        : a.score >= 4
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
-                          : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                    }`}
-                  >
-                    {a.score}/10
-                  </span>
+              <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                    a.score >= 8
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"
+                      : a.score >= 5
+                        ? "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300"
+                        : "bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300"
+                  }`}
+                  aria-label={`Score ${a.score} out of 10`}
+                >
+                  {a.score}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{a.scenario}</p>
+                  <p className="truncate text-xs text-muted">{a.feedback}</p>
                 </div>
-                <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                  {a.feedback}
-                </p>
-                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                  {formatDate(a.created_at)}
-                </p>
+                <span className="shrink-0 text-xs text-muted">{formatDate(a.created_at)}</span>
               </li>
             ))}
           </ul>
