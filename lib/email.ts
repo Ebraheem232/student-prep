@@ -1,4 +1,4 @@
-const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
+const BREVO_URL = process.env.BREVO_API_URL ?? "https://api.brevo.com/v3/smtp/email";
 
 export class EmailConfigError extends Error {}
 export class EmailSendError extends Error {
