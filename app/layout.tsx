@@ -6,9 +6,18 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Student Workplace Prep",
+  title: {
+    default: "Student Workplace Prep",
+    template: "%s · Student Workplace Prep",
+  },
   description:
-    "Turn your free time into career-ready skills: gap-based study plans and AI workplace coaching.",
+    "Turn your free class gaps into career prep: gap-based study plans and AI workplace coaching for university students.",
+  openGraph: {
+    title: "Student Workplace Prep",
+    description:
+      "Turn your free class gaps into career prep: gap-based study plans and AI workplace coaching.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
@@ -16,9 +25,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.className} bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100`}>
+      <body className={`${inter.className} min-h-screen bg-background text-ink antialiased`}>
         <Navbar />
-        <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+        <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">{children}</main>
       </body>
     </html>
   );
