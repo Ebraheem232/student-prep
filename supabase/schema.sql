@@ -80,7 +80,6 @@ create or replace function replace_busy_slots(
   p_slots jsonb
 ) returns void
 language plpgsql
-security definer
 set search_path = public
 as $$
 begin
@@ -101,6 +100,7 @@ begin
 end;
 $$;
 
+revoke all on function replace_busy_slots(uuid, jsonb) from public, anon, authenticated;
 grant execute on function replace_busy_slots(uuid, jsonb) to service_role;
 
 -- Row Level Security: enabled on all tables, no policies.
