@@ -3,6 +3,7 @@ import { aiModelName, chat, AiConfigError, AiRequestError } from "@/lib/ai";
 import { getSupabase } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET() {
   const response: Record<string, unknown> = {
@@ -53,5 +54,7 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json(response);
+  return NextResponse.json(response, {
+    headers: { "Cache-Control": "no-store" },
+  });
 }
