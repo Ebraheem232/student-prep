@@ -16,7 +16,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={`${inter.className} bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100`}>
         <Navbar />
         <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
       </body>

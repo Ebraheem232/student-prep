@@ -157,7 +157,7 @@ export default function Dashboard() {
   }
 
   if (loading) {
-    return <p className="text-slate-700">Loading your plan…</p>;
+    return <p className="text-slate-700 dark:text-slate-300">Loading your plan…</p>;
   }
 
   const doneHours = tasks.filter((t) => t.status === "done").reduce((s, t) => s + t.effective_hours, 0);
@@ -173,8 +173,8 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="mt-1 text-slate-700">Dates and times are in Malaysia time (Asia/Kuala_Lumpur).</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">Dashboard</h1>
+          <p className="mt-1 text-slate-700 dark:text-slate-300">Dates and times are in Malaysia time (Asia/Kuala_Lumpur).</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -195,29 +195,29 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="rounded-lg border border-red-300 dark:border-red-800 bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300 dark:border-red-800">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {notice}
         </div>
       )}
 
       {tasks.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center shadow-sm">
-          <p className="text-slate-700">No plan yet.</p>
-          <Link href="/timetable" className="mt-2 inline-block font-semibold text-indigo-700 underline">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-slate-700 dark:text-slate-300">No plan yet.</p>
+          <Link href="/timetable" className="mt-2 inline-block font-semibold text-indigo-700 underline dark:text-indigo-400">
             Mark your timetable and generate a plan →
           </Link>
         </div>
       ) : (
         <>
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="font-semibold text-slate-900">Career-readiness progress</h2>
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="font-semibold text-slate-900 dark:text-slate-50">Career-readiness progress</h2>
             <div
-              className="mt-3 h-4 w-full overflow-hidden rounded-full bg-slate-200"
+              className="mt-3 h-4 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
               role="progressbar"
               aria-valuenow={pct}
               aria-valuemin={0}
@@ -228,40 +228,40 @@ export default function Dashboard() {
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <p className="mt-2 text-sm text-slate-700">
+            <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
               {pct}% — {doneHours.toFixed(1)}h done of {totalHours.toFixed(1)}h effective study
               time in your 4-week plan.
             </p>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900">
+          <section className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-50">
               Today{today ? ` — ${formatDate(today)}` : ""}
             </h2>
             {todayTasks.length === 0 ? (
-              <p className="px-4 py-6 text-center text-slate-700">
+              <p className="px-4 py-6 text-center text-slate-700 dark:text-slate-300">
                 No tasks today. Enjoy the break, or reschedule missed tasks.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
                 {todayTasks.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                    <span className="font-mono text-sm text-slate-700">{t.start}–{t.end}</span>
+                    <span className="font-mono text-sm text-slate-700 dark:text-slate-300">{t.start}–{t.end}</span>
                     <a
                       href={t.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through" : "text-indigo-700 hover:text-indigo-900"}`}
+                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through dark:text-slate-500" : "text-indigo-700 hover:text-indigo-900 dark:hover:text-indigo-300"}`}
                     >
                       {t.title}
                     </a>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{t.type}</span>
-                    <span className="text-sm text-slate-700">{t.effective_hours}h</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200">{t.type}</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-300">{t.effective_hours}h</span>
                     <button
                       onClick={() => toggleDone(t)}
                       className={`ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold ${
                         t.status === "done"
-                          ? "border border-slate-300 text-slate-700 hover:bg-slate-100"
+                          ? "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
                           : "bg-emerald-600 text-white hover:bg-emerald-700"
                       }`}
                     >
@@ -273,28 +273,28 @@ export default function Dashboard() {
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900">
+          <section className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-50">
               Upcoming 7 days
             </h2>
             {upcoming.length === 0 ? (
-              <p className="px-4 py-6 text-center text-slate-700">Nothing scheduled in the next 7 days.</p>
+              <p className="px-4 py-6 text-center text-slate-700 dark:text-slate-300">Nothing scheduled in the next 7 days.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
                 {upcoming.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
-                    <span className="w-16 text-sm text-slate-700">{formatDate(t.date)}</span>
-                    <span className="font-mono text-sm text-slate-700">{t.start}–{t.end}</span>
+                    <span className="w-16 text-sm text-slate-700 dark:text-slate-300">{formatDate(t.date)}</span>
+                    <span className="font-mono text-sm text-slate-700 dark:text-slate-300">{t.start}–{t.end}</span>
                     <a
                       href={t.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through" : "text-indigo-700 hover:text-indigo-900"}`}
+                      className={`font-medium underline ${t.status === "done" ? "text-slate-400 line-through dark:text-slate-500" : "text-indigo-700 hover:text-indigo-900 dark:hover:text-indigo-300"}`}
                     >
                       {t.title}
                     </a>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{t.type}</span>
-                    <span className="text-sm text-slate-700">{t.effective_hours}h</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200">{t.type}</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-300">{t.effective_hours}h</span>
                   </li>
                 ))}
               </ul>

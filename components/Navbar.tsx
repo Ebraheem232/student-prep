@@ -14,9 +14,9 @@ const links = [
 export default function Navbar() {
   const pathname = usePathname();
   return (
-    <nav className="border-b border-slate-200 bg-white">
+    <nav className="border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-        <Link href="/" className="font-bold text-slate-900">
+        <Link href="/" className="font-bold text-slate-900 dark:text-slate-50">
           Student Workplace Prep
         </Link>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -26,8 +26,8 @@ export default function Navbar() {
               href={l.href}
               className={
                 pathname === l.href
-                  ? "font-semibold text-indigo-600"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "font-semibold text-indigo-600 dark:text-indigo-400"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50"
               }
             >
               {l.label}

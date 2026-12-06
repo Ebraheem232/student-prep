@@ -77,15 +77,25 @@ export function schedule(
     // fully-completed resources leave the pool entirely
     .filter((item) => item.remaining > 0);
 
+  /** Max effective study hours placed on any single day. */
+  const DAILY_CAP_HOURS = 3;
+  /** Max length of a single study session. */
+  const MAX_SESSION_HOURS = 2;
+
   const days = daysFromGaps(gaps, startDate);
-  // weekly budget keyed by ISO week start (Monday) date string;
+  // weekly consumption keyed by ISO week start (Monday) date string;
   // pre-loaded with hours already completed this week so the cap counts them
-  const weeklyBudget = new Map<string, number>(doneHoursByWeek);
+  const weeklyConsumed = new Map<string, number>(doneHoursByWeek);
   const tasks: ScheduledTask[] = [];
 
   for (const { date, gaps: dayGaps } of days) {
     const weekKey = date.subtract({ days: (date.dayOfWeek - 1) }).toString();
-    let budget = weeklyHours - (weeklyBudget.get(weekKey) ?? 0);
+    // remaining weekly allowance, further capped per day
+    let budget = Math.min(
+      weeklyHours - (weeklyConsumed.get(weekKey) ?? 0),
+      DAILY_CAP_HOURS,
+    );
+    const dayBudgetStart = budget;
 
     for (const gap of dayGaps) {
       if (pool.length === 0) break;
@@ -103,8 +113,13 @@ export function schedule(
         const freeMin = gapEndMin - cursorMin;
         if (freeMin < 30) break; // need >= 30 min to place anything
 
-        const takeH = Math.min(item.remaining, freeMin / 60, budget);
-        if (takeH < 0.5) break; // respect weekly cap: stop for the day if under 30 min allowed
+        const takeH = Math.min(
+          item.remaining,
+          freeMin / 60,
+          budget,
+          MAX_SESSION_HOURS,
+        );
+        if (takeH < 0.5) break; // respect caps: stop if under 30 min allowed
         const takeMin = Math.round(takeH * 60);
         const end = fromMin(cursorMin + takeMin);
 
@@ -120,11 +135,12 @@ export function schedule(
         if (item.remaining <= 0) pool.shift();
         cursor = end;
         budget -= takeH;
-        if (budget < 0.5) break; // weekly cap exhausted for this week
+        if (budget < 0.5) break; // daily or weekly cap exhausted for this day
       }
     }
-
-    weeklyBudget.set(weekKey, weeklyHours - budget);
+    // done hours + this day's placements = total consumed this week
+    const consumed = (weeklyConsumed.get(weekKey) ?? 0) + (dayBudgetStart - budget);
+    weeklyConsumed.set(weekKey, consumed);
     if (pool.length === 0) break;
   }
 

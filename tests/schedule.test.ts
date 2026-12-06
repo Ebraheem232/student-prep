@@ -85,6 +85,64 @@ describe("schedule", () => {
     expect(total).toBeLessThanOrEqual(8 * 4);
   });
 
+  it("caps any single day at 3 effective hours and sessions at 2 hours", () => {
+    // one 6-hour gap every day, generous weekly cap
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "14:00",
+      end: "20:00",
+      minutes: 360,
+    }));
+    const tasks = schedule(
+      [makeResource("big", "course", 50)],
+      gaps,
+      40,
+      MONDAY,
+      "Software Developer",
+    );
+    const perDay = new Map<string, number>();
+    for (const t of tasks) {
+      perDay.set(t.date, (perDay.get(t.date) ?? 0) + t.effectiveHours);
+    }
+    for (const [date, h] of perDay) {
+      expect(h).toBeLessThanOrEqual(3.001);
+      expect(h).toBeGreaterThan(0);
+    }
+    // every individual session is at most 2 hours
+    for (const t of tasks) {
+      expect(t.effectiveHours).toBeLessThanOrEqual(2.001);
+    }
+  });
+
+  it("spreads weekly_hours=5 across multiple days on an empty timetable", () => {
+    // every day fully free 08:00-22:00
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    const tasks = schedule(
+      [makeResource("big", "course", 50)],
+      gaps,
+      5,
+      MONDAY,
+      "Software Developer",
+    );
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const perDay = new Map<string, number>();
+    for (const t of week1) {
+      perDay.set(t.date, (perDay.get(t.date) ?? 0) + t.effectiveHours);
+    }
+    for (const [date, h] of perDay) {
+      expect(h).toBeLessThanOrEqual(3.001);
+    }
+    const totalWeek1 = week1.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(totalWeek1).toBeLessThanOrEqual(5);
+    // 5 hours with a 3h daily cap must land on at least 2 different days
+    expect(perDay.size).toBeGreaterThanOrEqual(2);
+  });
+
   it("splits a long task across multiple gaps", () => {
     const gaps: Gap[] = [
       { day: 0, start: "14:00", end: "16:00", minutes: 120 },
@@ -117,8 +175,10 @@ describe("schedule", () => {
       MONDAY,
       "Software Developer",
     );
-    // both resources get scheduled on future Fridays, not the start week
-    expect(tasks.map((t) => t.resourceId).sort()).toEqual(["one", "two"]);
+    // both resources get scheduled on future Fridays, not the start week;
+    // with the 2h session cap each 3h resource splits into 2 sessions
+    const uniqueIds = [...new Set(tasks.map((t) => t.resourceId))];
+    expect(uniqueIds.sort()).toEqual(["one", "two"]);
     expect(tasks.every((t) => t.date >= "2026-12-11")).toBe(true);
   });
 
@@ -157,9 +217,12 @@ describe("schedule", () => {
       MONDAY,
       "Software Developer",
     );
+    // order preserved across sessions: course, lab, article (split into 2
+    // sessions by the 2h cap), video
     expect(tasks.map((t) => t.resourceId)).toEqual([
       "course1",
       "lab1",
+      "article1",
       "article1",
       "video1",
     ]);
