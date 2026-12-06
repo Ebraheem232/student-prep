@@ -1,0 +1,246 @@
+import { describe, it, expect } from "vitest";
+import {
+  effectiveHours,
+  schedule,
+  reschedule,
+  PLAN_HORIZON_DAYS,
+} from "@/lib/schedule";
+import { Gap, Resource, ExistingTask } from "@/lib/types";
+import { Temporal } from "@js-temporal/polyfill";
+
+function makeResource(
+  id: string,
+  type: Resource["type"],
+  baseHours: number,
+  roleTags = ["Software Developer"],
+): Resource {
+  return {
+    id,
+    title: `Resource ${id}`,
+    url: "https://example.com",
+    type,
+    baseHours,
+    roleTags,
+    skillTag: "skill",
+  };
+}
+
+const MONDAY = Temporal.PlainDate.from("2026-12-07"); // a Monday
+
+describe("effectiveHours", () => {
+  it("multiplies lab hours by 1.5", () => {
+    expect(effectiveHours(4, "lab")).toBe(6);
+  });
+  it("multiplies video hours by 1.25", () => {
+    expect(effectiveHours(4, "video")).toBe(5);
+  });
+  it("keeps course and article hours unchanged", () => {
+    expect(effectiveHours(4, "course")).toBe(4);
+    expect(effectiveHours(4, "article")).toBe(4);
+  });
+});
+
+describe("schedule", () => {
+  it("filters resources by target role", () => {
+    const gaps: Gap[] = [
+      { day: 0, start: "14:00", end: "20:00", minutes: 360 },
+    ];
+    const tasks = schedule(
+      [
+        makeResource("sd", "course", 2, ["Software Developer"]),
+        makeResource("ml", "course", 2, ["AI/ML Engineer"]),
+      ],
+      gaps,
+      10,
+      MONDAY,
+      "AI/ML Engineer",
+    );
+    expect(tasks.map((t) => t.resourceId)).toEqual(["ml"]);
+  });
+
+  it("never exceeds weeklyHours per week", () => {
+    // one 6-hour gap every day of the week
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "14:00",
+      end: "20:00",
+      minutes: 360,
+    }));
+    const tasks = schedule(
+      [
+        makeResource("a", "course", 50),
+        makeResource("b", "course", 50),
+      ],
+      gaps,
+      8, // weekly cap: 8 hours
+      MONDAY,
+      "Software Developer",
+    );
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const hoursWeek1 = week1.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(hoursWeek1).toBeLessThanOrEqual(8);
+    expect(hoursWeek1).toBeGreaterThan(0);
+    // total is capped across the horizon too
+    const total = tasks.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(total).toBeLessThanOrEqual(8 * 4);
+  });
+
+  it("splits a long task across multiple gaps", () => {
+    const gaps: Gap[] = [
+      { day: 0, start: "14:00", end: "16:00", minutes: 120 },
+      { day: 1, start: "14:00", end: "16:00", minutes: 120 },
+    ];
+    const tasks = schedule([makeResource("big", "course", 5)], gaps, 40, MONDAY, "Software Developer");
+    const bigTasks = tasks.filter((t) => t.resourceId === "big");
+    expect(bigTasks.length).toBeGreaterThanOrEqual(2);
+    // first piece fills the first gap entirely
+    expect(bigTasks[0]).toMatchObject({
+      date: "2026-12-07",
+      start: "14:00",
+      end: "16:00",
+      effectiveHours: 2,
+    });
+    // pieces sum back to the full effective hours
+    const total = bigTasks.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(total).toBeCloseTo(5, 2);
+  });
+
+  it("overflows leftover resources to later days within the horizon", () => {
+    // big gap only on Fridays
+    const gaps: Gap[] = [
+      { day: 4, start: "08:00", end: "20:00", minutes: 720 },
+    ];
+    const tasks = schedule(
+      [makeResource("one", "course", 3), makeResource("two", "course", 3)],
+      gaps,
+      40,
+      MONDAY,
+      "Software Developer",
+    );
+    // both resources get scheduled on future Fridays, not the start week
+    expect(tasks.map((t) => t.resourceId).sort()).toEqual(["one", "two"]);
+    expect(tasks.every((t) => t.date >= "2026-12-11")).toBe(true);
+  });
+
+  it("schedules nothing beyond the 4-week horizon", () => {
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    const tasks = schedule(
+      Array.from({ length: 6 }, (_, i) => makeResource(`r${i}`, "course", 20)),
+      gaps,
+      84,
+      MONDAY,
+      "Software Developer",
+    );
+    const lastDate = tasks.reduce((m, t) => (t.date > m ? t.date : m), "2026-12-07");
+    const horizonEnd = MONDAY.add({ days: PLAN_HORIZON_DAYS - 1 }).toString();
+    expect(lastDate <= horizonEnd).toBe(true);
+  });
+
+  it("orders courses before labs before articles before videos", () => {
+    const gaps: Gap[] = [
+      { day: 0, start: "14:00", end: "19:00", minutes: 300 },
+    ];
+    const tasks = schedule(
+      [
+        makeResource("video1", "video", 1),
+        makeResource("article1", "article", 1),
+        makeResource("lab1", "lab", 1),
+        makeResource("course1", "course", 1),
+      ],
+      gaps,
+      40,
+      MONDAY,
+      "Software Developer",
+    );
+    expect(tasks.map((t) => t.resourceId)).toEqual([
+      "course1",
+      "lab1",
+      "article1",
+      "video1",
+    ]);
+  });
+
+  it("does not place tasks in gaps shorter than 30 minutes", () => {
+    const gaps: Gap[] = [
+      { day: 0, start: "14:00", end: "14:20", minutes: 20 },
+    ];
+    const tasks = schedule([makeResource("r", "course", 1)], gaps, 40, MONDAY, "Software Developer");
+    expect(tasks).toHaveLength(0);
+  });
+});
+
+describe("reschedule", () => {
+  const gaps: Gap[] = [
+    { day: 2, start: "10:00", end: "14:00", minutes: 240 }, // Wednesday
+  ];
+
+  function makeTask(
+    id: string,
+    date: string,
+    status: "todo" | "done" = "todo",
+  ): ExistingTask {
+    return {
+      id,
+      resourceId: "r1",
+      date,
+      start: "10:00",
+      end: "12:00",
+      effectiveHours: 2,
+      status,
+    };
+  }
+
+  it("moves a past unfinished task to the next available gap", () => {
+    const today = Temporal.PlainDate.from("2026-12-09"); // Wednesday
+    const result = reschedule([makeTask("t1", "2026-12-08")], gaps, today);
+    const moved = result.find((t) => t.id === "t1")!;
+    expect(moved.date).toBe("2026-12-09");
+    expect(moved.start).toBe("10:00");
+    expect(moved.end).toBe("12:00");
+  });
+
+  it("keeps done tasks and future tasks untouched", () => {
+    const today = Temporal.PlainDate.from("2026-12-09");
+    const result = reschedule(
+      [
+        makeTask("done-past", "2026-12-08", "done"),
+        makeTask("future", "2026-12-16"),
+      ],
+      gaps,
+      today,
+    );
+    expect(result.find((t) => t.id === "done-past")!.date).toBe("2026-12-08");
+    expect(result.find((t) => t.id === "future")!.date).toBe("2026-12-16");
+  });
+
+  it("pushes a task past its past date when no gap exists this week (overflow)", () => {
+    const today = Temporal.PlainDate.from("2026-12-10"); // Thursday
+    const result = reschedule([makeTask("t1", "2026-12-08")], gaps, today);
+    // Wednesday gap is already past; next Wednesday is 2026-12-16
+    expect(result.find((t) => t.id === "t1")!.date).toBe("2026-12-16");
+  });
+
+  it("returns tasks unchanged when nothing needs moving", () => {
+    const today = Temporal.PlainDate.from("2026-12-09");
+    const input = [makeTask("t1", "2026-12-09"), makeTask("t2", "2026-12-10", "done")];
+    expect(reschedule(input, gaps, today)).toEqual(input);
+  });
+
+  it("does not double-book a gap already taken by a future task", () => {
+    const today = Temporal.PlainDate.from("2026-12-09");
+    const future = makeTask("future", "2026-12-09"); // 10:00-12:00
+    const past = makeTask("past", "2026-12-08"); // 10:00-12:00, 2h
+    const result = reschedule([future, past], gaps, today);
+    const moved = result.find((t) => t.id === "past")!;
+    // 'future' occupies 10:00-12:00 in the 10:00-14:00 gap, so 'past'
+    // is placed right after it, within the same gap
+    expect(moved.date).toBe("2026-12-09");
+    expect(moved.start).toBe("12:00");
+    expect(moved.end).toBe("14:00");
+  });
+});

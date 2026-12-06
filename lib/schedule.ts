@@ -1,0 +1,199 @@
+import { ExistingTask, Gap, Resource, ResourceType, ScheduledTask } from "./types";
+import { todayInKl } from "./timezone";
+import { Temporal } from "@js-temporal/polyfill";
+
+/** lab = base*1.5, video = base*1.25, else base. */
+export function effectiveHours(base: number, type: ResourceType): number {
+  if (type === "lab") return Math.round(base * 1.5 * 100) / 100;
+  if (type === "video") return Math.round(base * 1.25 * 100) / 100;
+  return base;
+}
+
+/** Number of days the plan spans. */
+export const PLAN_HORIZON_DAYS = 28;
+
+interface DayGap {
+  date: Temporal.PlainDate;
+  gaps: Gap[];
+}
+
+/** Map recurring weekly gaps onto concrete dates starting from startDate (inclusive). */
+function daysFromGaps(gaps: Gap[], startDate: Temporal.PlainDate): DayGap[] {
+  const byDay = new Map<number, Gap[]>();
+  for (const g of gaps) {
+    const list = byDay.get(g.day) ?? [];
+    list.push(g);
+    byDay.set(g.day, list);
+  }
+  const days: DayGap[] = [];
+  for (let i = 0; i < PLAN_HORIZON_DAYS; i++) {
+    const date = startDate.add({ days: i });
+    const dayIdx = (date.dayOfWeek - 1) as number;
+    days.push({ date, gaps: byDay.get(dayIdx) ?? [] });
+  }
+  return days;
+}
+
+export interface ScheduleOptions {
+  targetRole: string;
+  weeklyHours: number;
+  startDate: Temporal.PlainDate;
+}
+
+/**
+ * Place resources into gaps:
+ * - filter by target role, ordered by type (course, lab, article, video) then hours
+ * - split long tasks across gaps; a task needs a >= 30 min slot to start
+ * - never schedule more than weeklyHours per ISO week (Mon-Sun)
+ * - leftovers overflow to later days within the 4-week horizon
+ */
+export function schedule(
+  resources: Resource[],
+  gaps: Gap[],
+  weeklyHours: number,
+  startDate: Temporal.PlainDate,
+  targetRole: string,
+): ScheduledTask[] {
+  const pool = resources
+    .filter((r) => r.roleTags.includes(targetRole))
+    .sort((a, b) => {
+      const order: Record<ResourceType, number> = { course: 0, lab: 1, article: 2, video: 3 };
+      const d = order[a.type] - order[b.type];
+      if (d !== 0) return d;
+      return a.baseHours - b.baseHours;
+    })
+    .map((r) => ({ id: r.id, remaining: effectiveHours(r.baseHours, r.type) }));
+
+  const days = daysFromGaps(gaps, startDate);
+  // weekly budget keyed by ISO week start (Monday) date string
+  const weeklyBudget = new Map<string, number>();
+  const tasks: ScheduledTask[] = [];
+
+  for (const { date, gaps: dayGaps } of days) {
+    const weekKey = date.subtract({ days: (date.dayOfWeek - 1) }).toString();
+    let budget = weeklyHours - (weeklyBudget.get(weekKey) ?? 0);
+
+    for (const gap of dayGaps) {
+      if (pool.length === 0) break;
+      let cursor = gap.start;
+      const gapEnd = gap.end;
+
+      while (pool.length > 0) {
+        const item = pool[0];
+        if (item.remaining <= 0) {
+          pool.shift();
+          continue;
+        }
+        const cursorMin = toMin(cursor);
+        const gapEndMin = toMin(gapEnd);
+        const freeMin = gapEndMin - cursorMin;
+        if (freeMin < 30) break; // need >= 30 min to place anything
+
+        const takeH = Math.min(item.remaining, freeMin / 60, budget);
+        if (takeH < 0.5) break; // respect weekly cap: stop for the day if under 30 min allowed
+        const takeMin = Math.round(takeH * 60);
+        const end = fromMin(cursorMin + takeMin);
+
+        tasks.push({
+          resourceId: item.id,
+          date: date.toString(),
+          start: cursor,
+          end,
+          effectiveHours: takeH,
+        });
+
+        item.remaining = Math.round((item.remaining - takeH) * 100) / 100;
+        if (item.remaining <= 0) pool.shift();
+        cursor = end;
+        budget -= takeH;
+        if (budget < 0.5) break; // weekly cap exhausted for this week
+      }
+    }
+
+    weeklyBudget.set(weekKey, weeklyHours - budget);
+    if (pool.length === 0) break;
+  }
+
+  return tasks;
+}
+
+/**
+ * Move unfinished tasks from past days into the next available gaps.
+ * Deterministic: tasks keep their original order, are re-placed whole
+ * (not split), starting from `today` (Asia/Kuala_Lumpur).
+ */
+export function reschedule(
+  tasks: ExistingTask[],
+  gaps: Gap[],
+  today: Temporal.PlainDate,
+): ExistingTask[] {
+  const pastTodo = tasks
+    .filter((t) => t.status === "todo" && t.date < today.toString())
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+
+  const upcoming = tasks.filter(
+    (t) => !(t.status === "todo" && t.date < today.toString()),
+  );
+
+  if (pastTodo.length === 0) return tasks;
+
+  const days = daysFromGaps(gaps, today);
+  // occupied intervals per date (from existing future tasks), to avoid double-booking
+  const taken = new Map<string, [number, number][]>();
+  for (const t of upcoming) {
+    const list = taken.get(t.date) ?? [];
+    list.push([toMin(t.start), toMin(t.end)]);
+    taken.set(t.date, list);
+  }
+
+  for (const task of pastTodo) {
+    const needMin = Math.round(task.effectiveHours * 60);
+    let placed = false;
+    for (const { date, gaps: dayGaps } of days) {
+      for (const gap of dayGaps) {
+        const gapStart = toMin(gap.start);
+        const gapEnd = toMin(gap.end);
+        const busy = (taken.get(date.toString()) ?? []).slice().sort((a, b) => a[0] - b[0]);
+        // walk the gap, skipping past any conflicting interval
+        let pos = gapStart;
+        let ok = false;
+        while (pos + needMin <= gapEnd) {
+          const clash = busy.find(([s, e]) => pos < e && pos + needMin > s);
+          if (!clash) {
+            ok = true;
+            break;
+          }
+          pos = clash[1];
+        }
+        if (!ok) continue;
+        const key = date.toString();
+        const list = taken.get(key) ?? [];
+        list.push([pos, pos + needMin]);
+        taken.set(key, list);
+        task.date = key;
+        task.start = fromMin(pos);
+        task.end = fromMin(pos + needMin);
+        placed = true;
+        break;
+      }
+      if (placed) break;
+    }
+    // if there is no room in the 4-week horizon, keep the original date
+  }
+
+  return [...upcoming, ...pastTodo];
+}
+
+// small local helpers to avoid importing from timezone.ts in hot loops
+function toMin(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function fromMin(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// re-export for callers that want the canonical timezone helpers
+export { todayInKl };
