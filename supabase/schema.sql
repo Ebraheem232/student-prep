@@ -69,6 +69,14 @@ create table if not exists sim_attempts (
   created_at timestamptz not null default now()
 );
 
+-- email_sends: one row per sent plan email, used for the daily rate limit
+create table if not exists email_sends (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  sent_at timestamptz not null default now()
+);
+create index if not exists email_sends_user_id_idx on email_sends (user_id);
+
 create index if not exists busy_slots_user_id_idx on busy_slots (user_id);
 create index if not exists tasks_user_id_date_idx on tasks (user_id, scheduled_date);
 create index if not exists sim_attempts_user_id_idx on sim_attempts (user_id);
@@ -188,6 +196,7 @@ alter table busy_slots   enable row level security;
 alter table resources    enable row level security;
 alter table tasks        enable row level security;
 alter table sim_attempts enable row level security;
+alter table email_sends  enable row level security;
 
 -- Grants for the service_role (used by the Next.js API routes).
 -- Without these, service_role queries fail with 42501 permission denied.

@@ -38,8 +38,9 @@ export default function Dashboard() {
   const [today, setToday] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"regen" | "resched" | null>(null);
+  const [busy, setBusy] = useState<"regen" | "resched" | "email" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
 
   // "today" in Asia/Kuala_Lumpur, computed on the client via Intl
   const klToday = useMemo(() => {
@@ -156,6 +157,28 @@ export default function Dashboard() {
     }
   }
 
+  async function emailPlan() {
+    const userId = getUserId();
+    if (!userId) return;
+    setBusy("email");
+    setEmailNotice(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
+      setEmailNotice(`Sent to ${data.to} — check spam too.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send email.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (loading) {
     return <p className="text-slate-700 dark:text-slate-300">Loading your plan…</p>;
   }
@@ -191,6 +214,13 @@ export default function Dashboard() {
           >
             {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
           </button>
+          <button
+            onClick={emailPlan}
+            disabled={busy !== null}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            {busy === "email" ? "Sending…" : "Email my action plan"}
+          </button>
         </div>
       </div>
 
@@ -200,8 +230,13 @@ export default function Dashboard() {
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {notice}
+        </div>
+      )}
+      {emailNotice && (
+        <div className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
+          {emailNotice}
         </div>
       )}
 
