@@ -77,11 +77,16 @@ export async function POST(req: NextRequest) {
     }));
 
     const gaps = computeGaps(busySlots);
+    // reschedule() mutates task objects in place, so snapshot the original
+    // placements first to know which tasks actually changed
+    const before = new Map(
+      tasks.map((t) => [t.id, { date: t.date, start: t.start, end: t.end }]),
+    );
     const moved = reschedule(tasks, gaps, today);
 
     // persist only the tasks that actually changed date/start/end
     const changed = moved.filter((t) => {
-      const orig = tasks.find((o) => o.id === t.id);
+      const orig = before.get(t.id);
       return orig && (orig.date !== t.date || orig.start !== t.start || orig.end !== t.end);
     });
 
