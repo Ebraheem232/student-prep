@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { aiModelName, chat, AiConfigError, AiRequestError } from "@/lib/ai";
+import { getSupabase } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,18 @@ export async function GET() {
       response.ai_call = "error";
       response.error = String(e);
     }
+  }
+
+  try {
+    const { count, error } = await getSupabase()
+      .from("resources")
+      .select("*", { count: "exact", head: true });
+    if (error) throw error;
+    response.db = "connected";
+    response.resources_count = count;
+  } catch (e) {
+    response.db = "error";
+    response.db_error = e instanceof Error ? e.message : String(e);
   }
 
   return NextResponse.json(response);

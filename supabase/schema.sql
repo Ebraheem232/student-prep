@@ -1,0 +1,83 @@
+-- Student Workplace Prep — Supabase schema
+-- Run in the Supabase SQL Editor. Idempotent: safe to re-run.
+
+create extension if not exists "pgcrypto";
+
+-- users
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  uni text,
+  year int,
+  major text,
+  target_role text not null,
+  weekly_hours int not null default 5,
+  level text not null default 'beginner' check (level in ('beginner','intermediate','advanced')),
+  created_at timestamptz not null default now()
+);
+
+-- email is unique, but /api/users upserts on it (on conflict do update) instead of failing
+create unique index if not exists users_email_key on users (email);
+
+-- busy_slots: 0 = Monday ... 6 = Sunday
+create table if not exists busy_slots (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  day int not null check (day between 0 and 6),
+  start_time time not null,
+  end_time time not null,
+  label text,
+  check (end_time > start_time)
+);
+
+-- resources
+create table if not exists resources (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  url text not null,
+  type text not null check (type in ('course','lab','video','article')),
+  base_hours numeric not null,
+  role_tags text[] not null default '{}',
+  skill_tag text not null
+);
+
+-- seed.sql upserts resources on title
+create unique index if not exists resources_title_key on resources (title);
+
+-- tasks
+create table if not exists tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  resource_id uuid not null references resources(id),
+  scheduled_date date not null,
+  start_time time not null,
+  end_time time not null,
+  effective_hours numeric not null,
+  status text not null default 'todo' check (status in ('todo','done'))
+);
+
+-- sim_attempts
+create table if not exists sim_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  scenario text not null,
+  reply text not null,
+  score int not null check (score between 1 and 10),
+  feedback text not null,
+  rewrite text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists busy_slots_user_id_idx on busy_slots (user_id);
+create index if not exists tasks_user_id_date_idx on tasks (user_id, scheduled_date);
+create index if not exists sim_attempts_user_id_idx on sim_attempts (user_id);
+
+-- Row Level Security: enabled on all tables, no policies.
+-- All access goes through the Next.js API routes using the
+-- server-only service role key, which bypasses RLS.
+alter table users        enable row level security;
+alter table busy_slots   enable row level security;
+alter table resources    enable row level security;
+alter table tasks        enable row level security;
+alter table sim_attempts enable row level security;
