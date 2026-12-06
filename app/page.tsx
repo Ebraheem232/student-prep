@@ -33,9 +33,12 @@ export default function Home() {
             body: "Reply to workplace scenarios, get scored with a professional rewrite.",
           },
         ].map((c) => (
-          <div key={c.title} className="rounded-xl border border-slate-200 p-6">
+          <div
+            key={c.title}
+            className="rounded-xl border-t-4 border-t-indigo-500 border-slate-200 bg-white p-6 shadow-sm"
+          >
             <h2 className="font-semibold text-slate-900">{c.title}</h2>
-            <p className="mt-2 text-sm text-slate-600">{c.body}</p>
+            <p className="mt-2 text-sm text-slate-700">{c.body}</p>
           </div>
         ))}
       </section>
