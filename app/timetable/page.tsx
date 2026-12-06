@@ -150,10 +150,10 @@ export default function Timetable() {
     }
   }
 
-  /** Downscale to max 1400px wide, re-encode as JPEG (quality 0.85), return data URL. */
+  /** Downscale to at most 1600px wide / 4000px tall, re-encode as JPEG (0.85), return data URL. */
   async function compressImage(file: File): Promise<string> {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1400 / bitmap.width);
+    const scale = Math.min(1, 1600 / bitmap.width, 4000 / bitmap.height);
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
@@ -206,8 +206,13 @@ export default function Timetable() {
         return;
       }
       setGrid(gridFromSlots(found));
+      const entries: { day: string; start: string; end: string }[] = data.transcribed ?? [];
+      const entryList = entries
+        .map((t) => `${t.day} ${t.start}-${t.end}`)
+        .join(", ");
       setParseNote(
-        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving.`,
+        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving.` +
+          (entryList ? ` Transcribed: ${entryList}` : ""),
       );
     } catch (err) {
       setError(
