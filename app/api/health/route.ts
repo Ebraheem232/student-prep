@@ -38,8 +38,19 @@ export async function GET() {
     response.db = "connected";
     response.resources_count = count;
   } catch (e) {
+    console.error("[health] Supabase resources query failed:", e);
     response.db = "error";
-    response.db_error = e instanceof Error ? e.message : String(e);
+    if (e && typeof e === "object" && "message" in e) {
+      const err = e as { code?: string; message?: string; details?: string; hint?: string };
+      response.db_error = {
+        code: err.code ?? null,
+        message: err.message ?? null,
+        details: err.details ?? null,
+        hint: err.hint ?? null,
+      };
+    } else {
+      response.db_error = e instanceof Error ? e.message : String(e);
+    }
   }
 
   return NextResponse.json(response);
