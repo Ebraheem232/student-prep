@@ -148,39 +148,54 @@ export default function Timetable() {
   }
 
   const busyCount = grid.flat().filter(Boolean).length;
+  const freeHours = ((7 * ROWS - busyCount) * 0.5).toFixed(0);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-slate-900">Your weekly timetable</h1>
-      <p className="mt-1 text-slate-700">
-        Tap or click-and-drag cells to mark classes, labs and commitments as busy.
-        Everything else is treated as free time for your study plan.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Your weekly timetable</h1>
+          <p className="mt-1 text-sm text-muted">
+            Tap or drag cells to mark classes and commitments. Everything else is study time.
+          </p>
+        </div>
+        <div className="flex items-center gap-4 text-xs font-medium">
+          <span className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+            <span className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-500/20 dark:border-rose-800" aria-hidden="true" />
+            Busy
+          </span>
+          <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+            <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-500/10" aria-hidden="true" />
+            Free
+          </span>
+        </div>
+      </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="mt-8 text-slate-700">Loading your timetable…</div>
+        <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
       ) : (
         <>
           <div
-            className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+            className="mt-6 max-h-[70vh] overflow-auto rounded-2xl border border-line bg-card shadow-sm dark:shadow-none"
             style={{ touchAction: "pan-x pan-y" }}
             onPointerUp={cellUp}
             onPointerLeave={cellUp}
           >
             <table className="select-none border-collapse text-xs">
-              <thead>
+              <thead className="sticky top-0 z-20">
                 <tr>
-                  <th className="sticky left-0 z-10 border-b border-slate-200 bg-white px-2 py-2 font-medium text-slate-600" />
+                  <th className="sticky left-0 z-30 border-b border-r border-line bg-card px-2 py-2.5 font-medium text-muted" />
                   {DAYS.map((d) => (
                     <th
                       key={d}
-                      className="border-b border-l border-slate-200 bg-white px-3 py-2 font-semibold text-slate-900"
+                      className="border-b border-l border-line bg-card px-3 py-2.5 font-semibold text-ink"
                     >
                       {d}
                     </th>
@@ -190,7 +205,7 @@ export default function Timetable() {
               <tbody>
                 {Array.from({ length: ROWS }, (_, r) => (
                   <tr key={r}>
-                    <td className="sticky left-0 z-10 whitespace-nowrap border-b border-slate-100 bg-white px-2 py-1 text-right text-slate-600">
+                    <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-line bg-card px-2 py-1 text-right text-muted">
                       {fmtTime(START_MIN + r * ROW_MIN)}
                     </td>
                     {DAYS.map((_, d) => (
@@ -201,8 +216,10 @@ export default function Timetable() {
                           cellDown(d, r);
                         }}
                         onPointerEnter={() => cellEnter(d, r)}
-                        className={`h-6 w-12 cursor-pointer border-b border-l border-slate-100 ${
-                          grid[d][r] ? "bg-indigo-600" : "bg-white hover:bg-indigo-100"
+                        className={`h-6 w-12 cursor-pointer border-b border-l border-line/50 transition-colors duration-150 ${
+                          grid[d][r]
+                            ? "border-rose-300 bg-rose-500/20 dark:border-rose-800"
+                            : "bg-card hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
                         }`}
                         aria-label={`${DAYS[d]} ${fmtTime(START_MIN + r * ROW_MIN)} ${
                           grid[d][r] ? "busy" : "free"
@@ -216,18 +233,50 @@ export default function Timetable() {
           </div>
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-700">
-              {busyCount === 0
-                ? "No busy slots yet."
-                : `${busyCount} half-hour cells marked busy (${gridToSlots(grid).length} slots).`}
+            <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              {freeHours} free hours per week
+              <span className="ml-2 font-normal text-muted">
+                ({gridToSlots(grid).length} busy slot{gridToSlots(grid).length === 1 ? "" : "s"})
+              </span>
             </p>
-            <button
-              onClick={save}
-              disabled={saving}
-              className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {saving ? "Saving and planning…" : "Save and generate my plan"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {confirmClear ? (
+                <>
+                  <span className="text-sm text-muted">Clear everything?</span>
+                  <button
+                    onClick={() => {
+                      setGrid(emptyGrid());
+                      setConfirmClear(false);
+                    }}
+                    className="min-h-11 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors duration-150 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+                  >
+                    Yes, clear
+                  </button>
+                  <button
+                    onClick={() => setConfirmClear(false)}
+                    className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+                  >
+                    Keep
+                  </button>
+                </>
+              ) : (
+                busyCount > 0 && (
+                  <button
+                    onClick={() => setConfirmClear(true)}
+                    className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-700"
+                  >
+                    Clear all
+                  </button>
+                )
+              )}
+              <button
+                onClick={save}
+                disabled={saving}
+                className="min-h-11 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              >
+                {saving ? "Saving and planning…" : "Save and generate my plan"}
+              </button>
+            </div>
           </div>
         </>
       )}

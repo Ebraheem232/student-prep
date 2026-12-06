@@ -5,11 +5,30 @@ import { useState } from "react";
 import { setUserId } from "@/lib/session";
 
 const ROLES = [
-  "AI/ML Engineer",
-  "Software Developer",
-  "Data Analyst",
-  "Cybersecurity Analyst",
-] as const;
+  {
+    id: "Software Developer",
+    label: "Software Developer",
+    icon: <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 5l-2 14" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  },
+  {
+    id: "AI/ML Engineer",
+    label: "AI/ML Engineer",
+    icon: <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" strokeWidth="2" strokeLinecap="round" />,
+  },
+  {
+    id: "Data Analyst",
+    label: "Data Analyst",
+    icon: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" strokeWidth="2" strokeLinecap="round" />,
+  },
+  {
+    id: "Cybersecurity Analyst",
+    label: "Cybersecurity Analyst",
+    icon: <path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3zM9 12l2 2 4-4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  },
+];
+
+const inputClass =
+  "w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
 
 export default function Onboarding() {
   const router = useRouter();
@@ -22,11 +41,24 @@ export default function Onboarding() {
     target_role: "",
     weekly_hours: "",
   });
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   function update(field: keyof typeof form, value: string) {
     setForm((f) => ({ ...f, [field]: value }));
+  }
+
+  function fieldError(field: keyof typeof form): string | null {
+    if (!touched[field]) return null;
+    if (field === "name" && form.name.trim().length < 2) return "Please enter your name";
+    if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
+      return "That doesn't look like an email";
+    if (field === "year" && form.year === "") return "Pick your year";
+    if (field === "target_role" && form.target_role === "") return "Pick a role";
+    if (field === "weekly_hours" && !(Number(form.weekly_hours) >= 1 && Number(form.weekly_hours) <= 40))
+      return "Between 1 and 40";
+    return null;
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -54,9 +86,9 @@ export default function Onboarding() {
       }
       try {
         setUserId(data.user_id);
+        window.localStorage.setItem("student-prep:userName", form.name.trim().split(" ")[0]);
       } catch {
-        // localStorage can be unavailable (private mode); the plan still works
-        // within this page load, but we continue anyway.
+        // localStorage unavailable; continue
       }
       router.push("/timetable");
     } catch {
@@ -66,120 +98,145 @@ export default function Onboarding() {
     }
   }
 
-  const inputClass =
-    "w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
-
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 className="text-2xl font-bold text-slate-900">Tell us about you</h1>
-      <p className="mt-1 text-slate-600">
-        We use this to pick the right resources for your target role.
-      </p>
+    <div className="mx-auto max-w-xl py-4">
+      <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Let's build your plan
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          Two minutes now, a realistic four-week plan after.
+        </p>
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
-        <div>
-          <label htmlFor="name" className="mb-1 block text-sm font-medium text-slate-700">
-            Full name *
-          </label>
-          <input
-            id="name"
-            required
-            minLength={2}
-            value={form.name}
-            onChange={(e) => update("name", e.target.value)}
-            className={inputClass}
-            placeholder="Aisyah Rahman"
-          />
-        </div>
+        <form onSubmit={onSubmit} className="mt-8 space-y-6" noValidate>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-ink">
+                Full name *
+              </label>
+              <input
+                id="name"
+                required
+                value={form.name}
+                onChange={(e) => update("name", e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                aria-invalid={!!fieldError("name")}
+                className={inputClass}
+                placeholder="Aisyah Rahman"
+              />
+              {fieldError("name") && (
+                <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("name")}</p>
+              )}
+            </div>
 
-        <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
-            Email *
-          </label>
-          <input
-            id="email"
-            type="email"
-            required
-            value={form.email}
-            onChange={(e) => update("email", e.target.value)}
-            className={inputClass}
-            placeholder="aisyah@uni.edu.my"
-          />
-        </div>
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
+                Email *
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => update("email", e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                aria-invalid={!!fieldError("email")}
+                className={inputClass}
+                placeholder="aisyah@uni.edu.my"
+              />
+              {fieldError("email") && (
+                <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("email")}</p>
+              )}
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="uni" className="mb-1 block text-sm font-medium text-slate-700">
-              University
-            </label>
-            <input
-              id="uni"
-              value={form.uni}
-              onChange={(e) => update("uni", e.target.value)}
-              className={inputClass}
-              placeholder="Universiti Malaya"
-            />
-          </div>
-          <div>
-            <label htmlFor="year" className="mb-1 block text-sm font-medium text-slate-700">
-              Year of study *
-            </label>
-            <select
-              id="year"
-              required
-              value={form.year}
-              onChange={(e) => update("year", e.target.value)}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Select year
-              </option>
-              {[1, 2, 3, 4, 5, 6].map((y) => (
-                <option key={y} value={y}>
-                  Year {y}
+            <div>
+              <label htmlFor="uni" className="mb-1.5 block text-sm font-medium text-ink">
+                University
+              </label>
+              <input
+                id="uni"
+                value={form.uni}
+                onChange={(e) => update("uni", e.target.value)}
+                className={inputClass}
+                placeholder="Universiti Malaya"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="year" className="mb-1.5 block text-sm font-medium text-ink">
+                Year of study *
+              </label>
+              <select
+                id="year"
+                required
+                value={form.year}
+                onChange={(e) => update("year", e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, year: true }))}
+                className={inputClass}
+              >
+                <option value="" disabled>
+                  Select year
                 </option>
-              ))}
-            </select>
+                {[1, 2, 3, 4, 5, 6].map((y) => (
+                  <option key={y} value={y}>
+                    Year {y}
+                  </option>
+                ))}
+              </select>
+              {fieldError("year") && (
+                <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("year")}</p>
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="major" className="mb-1.5 block text-sm font-medium text-ink">
+                Major
+              </label>
+              <input
+                id="major"
+                value={form.major}
+                onChange={(e) => update("major", e.target.value)}
+                className={inputClass}
+                placeholder="Computer Science"
+              />
+            </div>
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="major" className="mb-1 block text-sm font-medium text-slate-700">
-            Major
-          </label>
-          <input
-            id="major"
-            value={form.major}
-            onChange={(e) => update("major", e.target.value)}
-            className={inputClass}
-            placeholder="Computer Science"
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="target_role" className="mb-1 block text-sm font-medium text-slate-700">
+          {/* role cards */}
+          <fieldset>
+            <legend className="mb-1.5 block text-sm font-medium text-ink">
               Target role *
-            </label>
-            <select
-              id="target_role"
-              required
-              value={form.target_role}
-              onChange={(e) => update("target_role", e.target.value)}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Select a role
-              </option>
+            </legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    update("target_role", r.id);
+                    setTouched((t) => ({ ...t, target_role: true }));
+                  }}
+                  aria-pressed={form.target_role === r.id}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    form.target_role === r.id
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
+                      : "border-line bg-card text-ink hover:border-indigo-300 dark:hover:border-indigo-600"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" aria-hidden="true">
+                    {r.icon}
+                  </svg>
+                  {r.label}
+                </button>
               ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="weekly_hours" className="mb-1 block text-sm font-medium text-slate-700">
+            </div>
+            {fieldError("target_role") && (
+              <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("target_role")}</p>
+            )}
+          </fieldset>
+
+          <div className="max-w-48">
+            <label htmlFor="weekly_hours" className="mb-1.5 block text-sm font-medium text-ink">
               Weekly study hours (1–40) *
             </label>
             <input
@@ -190,26 +247,31 @@ export default function Onboarding() {
               max={40}
               value={form.weekly_hours}
               onChange={(e) => update("weekly_hours", e.target.value)}
+              onBlur={() => setTouched((t) => ({ ...t, weekly_hours: true }))}
+              aria-invalid={!!fieldError("weekly_hours")}
               className={inputClass}
               placeholder="8"
             />
+            {fieldError("weekly_hours") && (
+              <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("weekly_hours")}</p>
+            )}
           </div>
-        </div>
 
-        {error && (
-          <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+          {error && (
+            <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+              {error}
+            </div>
+          )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-lg bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? "Saving…" : "Continue to timetable"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          >
+            {loading ? "Saving…" : "Continue to timetable"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

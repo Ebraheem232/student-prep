@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LogoMark from "@/components/LogoMark";
-import { clearUserId, getUserId } from "@/lib/session";
+import { clearUserId } from "@/lib/session";
 
 const LINKS = [
   { href: "/dashboard", label: "Plan" },
