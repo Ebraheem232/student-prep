@@ -117,14 +117,26 @@ export default function Timetable() {
     }
     setSaving(true);
     try {
-      const res = await fetch("/api/busy-slots", {
+      const saveRes = await fetch("/api/busy-slots", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, slots: gridToSlots(grid) }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? `Save failed (${res.status})`);
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) {
+        setError(saveData.error ?? `Save failed (${saveRes.status})`);
+        return;
+      }
+      const planRes = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const planData = await planRes.json();
+      if (!planRes.ok) {
+        // slots were saved; show plan error but still let them see the dashboard
+        console.error("[timetable] plan generation failed:", planData.error);
+        router.push("/dashboard");
         return;
       }
       router.push("/dashboard");
@@ -214,7 +226,7 @@ export default function Timetable() {
               disabled={saving}
               className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? "Saving…" : "Save and generate my plan"}
+              {saving ? "Saving and planning…" : "Save and generate my plan"}
             </button>
           </div>
         </>

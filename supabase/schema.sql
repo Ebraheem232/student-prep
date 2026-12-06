@@ -103,6 +103,44 @@ $$;
 revoke all on function replace_busy_slots(uuid, jsonb) from public, anon, authenticated;
 grant execute on function replace_busy_slots(uuid, jsonb) to service_role;
 
+-- Idempotent plan regeneration used by POST /api/plan:
+-- delete the user's todo tasks scheduled today or later, insert the new
+-- tasks, keep done tasks untouched. Single transaction.
+create or replace function regenerate_tasks(
+  p_user_id uuid,
+  p_today date,
+  p_tasks jsonb
+) returns integer
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from users where id = p_user_id) then
+    raise exception 'user not found: %', p_user_id;
+  end if;
+
+  delete from tasks
+  where user_id = p_user_id and status = 'todo' and scheduled_date >= p_today;
+
+  insert into tasks (user_id, resource_id, scheduled_date, start_time, end_time, effective_hours, status)
+  select
+    p_user_id,
+    r.id,
+    (t->>'date')::date,
+    (t->>'start')::time,
+    (t->>'end')::time,
+    (t->>'effectiveHours')::numeric,
+    'todo'
+  from jsonb_array_elements(p_tasks) as t
+  join resources r on r.id::text = t->>'resourceId';
+
+  return (select count(*) from tasks where user_id = p_user_id and scheduled_date >= p_today);
+end;
+$$;
+
+revoke all on function regenerate_tasks(uuid, date, jsonb) from public, anon, authenticated;
+grant execute on function regenerate_tasks(uuid, date, jsonb) to service_role;
+
 -- Row Level Security: enabled on all tables, no policies.
 -- All access goes through the Next.js API routes using the
 -- server-only service role key, which bypasses RLS.

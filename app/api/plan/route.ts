@@ -1,0 +1,188 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabase } from "@/lib/db";
+import { computeGaps } from "@/lib/gaps";
+import { schedule } from "@/lib/schedule";
+import { todayInKl } from "@/lib/timezone";
+import { BusySlot, Resource, ScheduledTask } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+interface KeptTask {
+  date: string;
+  start: string;
+  end: string;
+}
+
+/** Drop new tasks that overlap a kept (done) task on the same date. */
+function overlapsKept(task: ScheduledTask, kept: KeptTask[]): boolean {
+  return kept.some(
+    (k) =>
+      task.date === k.date &&
+      task.start < k.end &&
+      task.end > k.start,
+  );
+}
+
+export async function POST(req: NextRequest) {
+  let body: { userId?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON body" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  const userId = typeof body.userId === "string" ? body.userId : "";
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+    return NextResponse.json(
+      { error: "Missing or invalid userId" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  try {
+    const sb = getSupabase();
+    const today = todayInKl();
+
+    // user
+    const { data: user, error: userErr } = await sb
+      .from("users")
+      .select("id, weekly_hours, target_role")
+      .eq("id", userId)
+      .single();
+    if (userErr || !user) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404, headers: NO_STORE },
+      );
+    }
+    const weeklyHours = user.weekly_hours as number;
+    const targetRole = user.target_role as string;
+
+    // resources for the role
+    const { data: rawResources, error: resErr } = await sb
+      .from("resources")
+      .select("id, title, url, type, base_hours, role_tags, skill_tag")
+      .contains("role_tags", [targetRole]);
+    if (resErr) throw resErr;
+
+    if (!rawResources || rawResources.length === 0) {
+      return NextResponse.json(
+        { error: `No resources found for role "${targetRole}"` },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+
+    const resources: Resource[] = rawResources.map((r) => ({
+      id: r.id,
+      title: r.title,
+      url: r.url,
+      type: r.type,
+      baseHours: Number(r.base_hours),
+      roleTags: r.role_tags ?? [],
+      skillTag: r.skill_tag,
+    }));
+
+    // busy slots -> gaps
+    const { data: rawSlots, error: slotsErr } = await sb
+      .from("busy_slots")
+      .select("day, start_time, end_time")
+      .eq("user_id", userId);
+    if (slotsErr) throw slotsErr;
+
+    const busySlots: BusySlot[] = (rawSlots ?? []).map((s) => ({
+      day: s.day,
+      start: String(s.start_time).slice(0, 5),
+      end: String(s.end_time).slice(0, 5),
+    }));
+
+    const gaps = computeGaps(busySlots);
+    if (gaps.length === 0) {
+      return NextResponse.json(
+        {
+          tasks: [],
+          message:
+            "No free gaps of 30+ minutes found between 08:00 and 22:00 — adjust your timetable.",
+        },
+        { headers: NO_STORE },
+      );
+    }
+
+    // kept tasks: done tasks from today onward must not be double-booked
+    const { data: rawDone, error: doneErr } = await sb
+      .from("tasks")
+      .select("scheduled_date, start_time, end_time")
+      .eq("user_id", userId)
+      .eq("status", "done")
+      .gte("scheduled_date", today.toString());
+    if (doneErr) throw doneErr;
+
+    const kept: KeptTask[] = (rawDone ?? []).map((t) => ({
+      date: t.scheduled_date,
+      start: String(t.start_time).slice(0, 5),
+      end: String(t.end_time).slice(0, 5),
+    }));
+
+    const scheduled = schedule(resources, gaps, weeklyHours, today, targetRole);
+    const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
+
+    // idempotent regenerate: delete todo >= today, insert new, keep done
+    const { error: txError } = await sb.rpc("regenerate_tasks", {
+      p_user_id: userId,
+      p_today: today.toString(),
+      p_tasks: tasks.map((t) => ({
+        resourceId: t.resourceId,
+        date: t.date,
+        start: t.start,
+        end: t.end,
+        effectiveHours: t.effectiveHours,
+      })),
+    });
+    if (txError) throw txError;
+
+    // return the generated plan with resource details
+    const { data: rawTasks, error: tasksErr } = await sb
+      .from("tasks")
+      .select(
+        "scheduled_date, start_time, end_time, effective_hours, resources(title, url, type)",
+      )
+      .eq("user_id", userId)
+      .gte("scheduled_date", today.toString())
+      .order("scheduled_date")
+      .order("start_time");
+    if (tasksErr) throw tasksErr;
+
+    const out = (rawTasks ?? []).map((t) => {
+      const res = Array.isArray(t.resources) ? t.resources[0] : t.resources;
+      return {
+        date: t.scheduled_date,
+        start: String(t.start_time).slice(0, 5),
+        end: String(t.end_time).slice(0, 5),
+        effective_hours: Number(t.effective_hours),
+        title: res?.title ?? "",
+        url: res?.url ?? "",
+        type: res?.type ?? "",
+      };
+    });
+
+    return NextResponse.json(
+      { tasks: out, message: null },
+      { headers: NO_STORE },
+    );
+  } catch (e) {
+    console.error("[api/plan] failed:", e);
+    const message =
+      e && typeof e === "object" && "message" in e
+        ? String((e as { message?: unknown }).message)
+        : "Unexpected error";
+    return NextResponse.json(
+      { error: `Could not generate plan: ${message}` },
+      { status: 500, headers: NO_STORE },
+    );
+  }
+}
