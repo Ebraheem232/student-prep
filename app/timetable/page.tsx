@@ -65,6 +65,9 @@ export default function Timetable() {
   const [grid, setGrid] = useState<Grid>(emptyGrid);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [parsing, setParsing] = useState(false);
+  const [parseNote, setParseNote] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const paintValue = useRef<boolean | null>(null);
 
@@ -147,6 +150,76 @@ export default function Timetable() {
     }
   }
 
+  /** Downscale to max 1400px wide, re-encode as JPEG (quality 0.85), return data URL. */
+  async function compressImage(file: File): Promise<string> {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1400 / bitmap.width);
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas unavailable");
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    return canvas.toDataURL("image/jpeg", 0.85);
+  }
+
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+    const userId = getUserId();
+    if (!userId) {
+      router.replace("/onboarding");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setError("That image is over 8MB. Try a smaller screenshot.");
+      return;
+    }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      setError("Please pick a PNG, JPEG or WebP image.");
+      return;
+    }
+
+    setError(null);
+    setParseNote(null);
+    setParsing(true);
+    try {
+      const dataUrl = await compressImage(file);
+      const res = await fetch("/api/timetable/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, image: dataUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        // leave the grid unchanged on failure
+        setError(data.error ?? `Could not read the timetable (${res.status}).`);
+        return;
+      }
+      const found: { day: number; start_time: string; end_time: string }[] = data.slots ?? [];
+      if (found.length === 0) {
+        setError("No class blocks were found in that image. You can still tap cells manually.");
+        return;
+      }
+      setGrid(gridFromSlots(found));
+      setParseNote(
+        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message === "canvas unavailable"
+          ? "Your browser could not process the image."
+          : "Network error while reading the timetable. Try again.",
+      );
+    } finally {
+      setParsing(false);
+    }
+  }
+
   const busyCount = grid.flat().filter(Boolean).length;
   const freeHours = ((7 * ROWS - busyCount) * 0.5).toFixed(0);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -177,6 +250,34 @@ export default function Timetable() {
           {error}
         </div>
       )}
+
+      {parseNote && (
+        <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+          {parseNote}
+        </div>
+      )}
+
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={onUpload}
+        aria-label="Upload timetable screenshot"
+      />
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          onClick={() => fileInput.current?.click()}
+          disabled={parsing || loading}
+          className="min-h-11 rounded-xl border border-indigo-300 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+        >
+          {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
+        </button>
+        <p className="max-w-md text-xs text-muted">
+          Crop out your name and student ID first. Your image is sent to the AI
+          to read the classes, is not stored, and is deleted right after.
+        </p>
+      </div>
 
       {loading ? (
         <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
