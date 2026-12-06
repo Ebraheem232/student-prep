@@ -115,7 +115,10 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  if not exists (select 1 from users where id = p_user_id) then
+  -- lock the user row so concurrent calls for the same user queue
+  -- instead of racing the delete/insert and duplicating tasks
+  perform 1 from users where id = p_user_id for update;
+  if not found then
     raise exception 'user not found: %', p_user_id;
   end if;
 
