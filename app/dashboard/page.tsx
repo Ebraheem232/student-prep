@@ -342,20 +342,32 @@ export default function Dashboard() {
           <p className="mt-1 text-xs text-muted">All times are Malaysia time (Asia/Kuala_Lumpur).</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={regenerate}
-            disabled={busy !== null}
-            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
-          >
-            {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
-          </button>
-          <button
-            onClick={emailPlan}
-            disabled={busy !== null}
-            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
-          >
-            {busy === "email" ? "Sending…" : "Email my plan"}
-          </button>
+          <span className="flex flex-col">
+            <button
+              onClick={regenerate}
+              disabled={busy !== null}
+              title="Rebuild your 4-week plan from your current timetable and settings"
+              className="peer inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
+            >
+              {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
+            </button>
+            <span className="pointer-events-none mt-1 hidden text-center text-xs leading-4 text-muted peer-hover:block">
+              Rebuild your 4-week plan from your current timetable and settings
+            </span>
+          </span>
+          <span className="flex flex-col">
+            <button
+              onClick={emailPlan}
+              disabled={busy !== null}
+              title="Send this plan to your email"
+              className="peer inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
+            >
+              {busy === "email" ? "Sending…" : "Email my plan"}
+            </button>
+            <span className="pointer-events-none mt-1 hidden text-center text-xs leading-4 text-muted peer-hover:block">
+              Send this plan to your email
+            </span>
+          </span>
           <CalendarButton
             disabled={tasks.filter((t) => t.status === "todo").length === 0}
             onDownload={downloadIcs}
@@ -404,10 +416,14 @@ export default function Dashboard() {
               <button
                 onClick={rescheduleMissed}
                 disabled={busy !== null}
-                className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
+                title="Move unfinished past sessions into your next free slots"
+                className="peer inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
               >
                 {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
               </button>
+              <span className="pointer-events-none hidden text-xs leading-4 text-muted peer-hover:block">
+                Move unfinished past sessions into your next free slots
+              </span>
             </div>
             {todayTasks.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-line bg-card p-5 text-center text-sm text-muted">
