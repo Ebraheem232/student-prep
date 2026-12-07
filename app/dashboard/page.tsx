@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { clearSession, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
+import CalendarButton from "@/components/CalendarButton";
 import { computePartLabels } from "@/lib/partLabels";
 
 interface Task {
@@ -57,7 +58,6 @@ export default function Dashboard() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [calMenuOpen, setCalMenuOpen] = useState(false);
 
   const partLabels = useMemo(
     () =>
@@ -313,67 +313,10 @@ export default function Dashboard() {
           >
             {busy === "email" ? "Sending…" : "Email my plan"}
           </button>
-          {/* split-style calendar button: click = this week, chevron = menu */}
-          <div className="relative flex">
-            <button
-              onClick={() => downloadIcs("week")}
-              disabled={tasks.filter((t) => t.status === "todo").length === 0}
-              className="inline-flex h-11 items-center rounded-l-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
-            >
-              Add to calendar
-            </button>
-            <button
-              onClick={() => setCalMenuOpen((v) => !v)}
-              aria-expanded={calMenuOpen}
-              aria-label="Calendar export options"
-              disabled={tasks.filter((t) => t.status === "todo").length === 0}
-              className="inline-flex h-11 w-9 items-center justify-center rounded-r-xl border border-l-0 border-line text-muted transition-colors duration-150 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            {calMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  aria-hidden="true"
-                  onClick={() => setCalMenuOpen(false)}
-                />
-                <div
-                  className="absolute right-0 top-12 z-20 w-56 rounded-xl border border-line bg-card p-1 shadow-lg"
-                  role="menu"
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setCalMenuOpen(false);
-                  }}
-                >
-                  <button
-                    onClick={() => {
-                      downloadIcs("week");
-                      setCalMenuOpen(false);
-                    }}
-                    role="menuitem"
-                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-background"
-                  >
-                    This week
-                  </button>
-                  <button
-                    onClick={() => {
-                      downloadIcs("all");
-                      setCalMenuOpen(false);
-                    }}
-                    role="menuitem"
-                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-background"
-                  >
-                    All 4 weeks
-                  </button>
-                  <p className="px-3 pb-2 pt-1 text-xs text-muted">
-                    Imports into Google Calendar, Apple Calendar and Outlook.
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
+          <CalendarButton
+            disabled={tasks.filter((t) => t.status === "todo").length === 0}
+            onDownload={downloadIcs}
+          />
         </div>
       </div>
 

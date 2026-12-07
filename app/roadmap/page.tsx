@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { groupByWeek, RoadmapTask } from "@/lib/roadmap";
 import { computePartLabels } from "@/lib/partLabels";
 import { buildIcs } from "@/lib/ics";
+import CalendarButton from "@/components/CalendarButton";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -43,6 +44,7 @@ function weekStartOf(iso: string): string {
 }
 
 function downloadIcs(tasks: RoadmapTask[], scope: "week" | "all") {
+  // (kept pure: performs the Blob download)
   const todo = tasks.filter((t) => t.status === "todo");
   const selected =
     scope === "all"
@@ -61,13 +63,24 @@ function downloadIcs(tasks: RoadmapTask[], scope: "week" | "all") {
   URL.revokeObjectURL(url);
 }
 
+/** How many todo tasks fall in the export scope (for the confirmation note). */
+function countForScope(tasks: { date: string; status: string }[], scope: "week" | "all", today: string): number {
+  const todo = tasks.filter((t) => t.status === "todo");
+  if (scope === "all") return todo.length;
+  const ws = weekStartOf(today);
+  const we = new Date(new Date(ws + "T00:00:00Z").getTime() + 7 * 86400000).toISOString().slice(0, 10);
+  return todo.filter((t) => t.date >= ws && t.date < we).length;
+}
+
 export default function Roadmap() {
   const router = useRouter();
   const [tasks, setTasks] = useState<RoadmapTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openWeek, setOpenWeek] = useState<string | null>(null);
-  const [exportScope, setExportScope] = useState<"week" | "all">("all");
+  const [downloadNote, setDownloadNote] = useState<string | null>(null);
+  // "all" opens every week; otherwise openWeek controls a single week
+  const [expandAll, setExpandAll] = useState(false);
 
   const today = useMemo(() => klToday(), []);
 
@@ -116,6 +129,15 @@ export default function Roadmap() {
   const currentWeekStart = useMemo(() => weekStartOf(today), [today]);
   const effectiveOpenWeek = openWeek ?? currentWeekStart;
 
+  function toggleExpandAll() {
+    const next = !expandAll;
+    setExpandAll(next);
+    if (!next) {
+      // collapsing returns to the default single open week
+      setOpenWeek(null);
+    }
+  }
+
   if (loading) {
     return <p className="text-sm text-muted">Loading your roadmap…</p>;
   }
@@ -129,39 +151,41 @@ export default function Roadmap() {
             All times are Malaysia time (Asia/Kuala_Lumpur). Tap a week to expand it.
           </p>
         </div>
-        <div>
-          <div className="flex rounded-xl border border-line bg-card p-1 text-sm" role="group" aria-label="Calendar export scope">
-            {(["week", "all"] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => setExportScope(s)}
-                aria-pressed={exportScope === s}
-                className={`min-h-9 rounded-lg px-3 py-1.5 font-medium transition-colors duration-150 ${
-                  exportScope === s
-                    ? "bg-indigo-600 text-white dark:bg-indigo-500"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {s === "week" ? "This week" : "All 4 weeks"}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => downloadIcs(tasks, exportScope)}
-            disabled={tasks.filter((t) => t.status === "todo").length === 0}
-            className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
-          >
-            Add to calendar
-          </button>
-          <p className="mt-1 text-xs text-muted">
-            Imports into Google Calendar, Apple Calendar and Outlook.
-          </p>
-        </div>
+        <CalendarButton
+          disabled={tasks.filter((t) => t.status === "todo").length === 0}
+          onDownload={(scope) => {
+            downloadIcs(tasks, scope);
+            const count = countForScope(tasks, scope, today);
+            setDownloadNote(
+              `Downloaded ${count} event${count === 1 ? "" : "s"} for ${
+                scope === "week" ? "this week" : "all 4 weeks"
+              }.`,
+            );
+          }}
+        />
       </div>
+
+      {downloadNote && (
+        <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+          {downloadNote}
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
           {error}
+        </div>
+      )}
+
+      {tasks.length > 0 && (
+        <div className="flex items-center justify-end">
+          <button
+            onClick={toggleExpandAll}
+            aria-pressed={expandAll}
+            className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:text-indigo-400"
+          >
+            {expandAll ? "Collapse all" : "Expand all"}
+          </button>
         </div>
       )}
 
@@ -179,7 +203,7 @@ export default function Roadmap() {
         <div className="space-y-3">
           {weeks.map((w) => {
             const isCurrent = w.weekStart === currentWeekStart;
-            const isOpen = w.weekStart === effectiveOpenWeek;
+            const isOpen = expandAll || w.weekStart === effectiveOpenWeek;
             const pct =
               w.totalHours > 0
                 ? Math.round((w.doneHours / w.totalHours) * 100)
