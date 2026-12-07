@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { computeGaps } from "@/lib/gaps";
-import { schedule } from "@/lib/schedule";
+import { schedule, effectiveHours } from "@/lib/schedule";
 import { todayInKl } from "@/lib/timezone";
 import { Temporal } from "@js-temporal/polyfill";
 import { BusySlot, Resource, ScheduledTask } from "@/lib/types";
@@ -168,6 +168,24 @@ export async function POST(req: NextRequest) {
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
+    // spread info: effective hours available for the role vs the user's
+    // weekly target, so the UI can explain a lighter plan
+    const totalAvailable = resources
+      .filter((r) => r.roleTags.includes(targetRole))
+      .reduce(
+        (sum, r) =>
+          sum +
+          Math.max(
+            0,
+            effectiveHours(r.baseHours, r.type) - (doneHoursByResource.get(r.id) ?? 0),
+          ),
+        0,
+      );
+    const spreadNote =
+      totalAvailable / 4 < weeklyHours
+        ? `Your plan has ${totalAvailable.toFixed(1)}h of content, so we've scheduled about ${(totalAvailable / 4).toFixed(1)}h/week across 4 weeks. Add more resources later to use your full ${weeklyHours}h/week.`
+        : null;
+
     // idempotent regenerate: delete todo >= today, insert new, keep done
     const { error: txError } = await sb.rpc("regenerate_tasks", {
       p_user_id: userId,
@@ -208,7 +226,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(
-      { tasks: out, message: null },
+      { tasks: out, message: null, spread_note: spreadNote },
       { headers: NO_STORE },
     );
   } catch (e) {

@@ -11,6 +11,8 @@ export function effectiveHours(base: number, type: ResourceType): number {
 
 /** Number of days the plan spans. */
 export const PLAN_HORIZON_DAYS = 28;
+/** Number of weeks the plan spans. */
+export const PLAN_HORIZON_WEEKS = 4;
 
 interface DayGap {
   date: Temporal.PlainDate;
@@ -77,6 +79,21 @@ export function schedule(
     // fully-completed resources leave the pool entirely
     .filter((item) => item.remaining > 0);
 
+  // spread the content evenly across the 4-week horizon: cap the weekly
+  // target at totalAvailable/4 so the pool reaches week 4 instead of being
+  // exhausted in week 1. Only applies when there is enough content to
+  // spread meaningfully (>= one minimum session per week); tiny pools
+  // keep the user's weekly hours and pack as before.
+  const totalAvailable = pool.reduce((s2, item) => s2 + item.remaining, 0);
+  const MIN_SESSION_HOURS = 45 / 60;
+  const canSpread = totalAvailable >= MIN_SESSION_HOURS * PLAN_HORIZON_WEEKS;
+  const weeklyTarget = canSpread
+    ? Math.max(
+        MIN_SESSION_HOURS,
+        Math.min(weeklyHours, totalAvailable / PLAN_HORIZON_WEEKS),
+      )
+    : weeklyHours;
+
   /** Max effective study hours placed on any single day. */
   const DAILY_CAP_HOURS = 3;
   /** Max length of a single study session. */
@@ -102,7 +119,7 @@ export function schedule(
     }
     // remaining weekly allowance, further capped per day
     let budget = Math.min(
-      weeklyHours - (weeklyConsumed.get(weekKey) ?? 0),
+      weeklyTarget - (weeklyConsumed.get(weekKey) ?? 0),
       DAILY_CAP_HOURS,
     );
     const dayBudgetStart = budget;
@@ -169,10 +186,12 @@ export function schedule(
         });
 
         item.remaining = Math.round((item.remaining - takeH) * 100) / 100;
-        if (item.remaining <= 0) pool.shift();
-        else {
+        // remove the PLACED item from the pool (it may not be pool[0] —
+        // the variety selection picks the least-used resource)
+        const idx = pool.indexOf(item);
+        if (idx !== -1) pool.splice(idx, 1);
+        if (item.remaining > 0) {
           // rotate for variety: next session prefers a different resource
-          pool.shift();
           pool.push(item);
         }
         weekResourceHours.set(item.id, (weekResourceHours.get(item.id) ?? 0) + takeH);

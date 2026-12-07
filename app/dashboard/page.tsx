@@ -52,6 +52,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"regen" | "resched" | "email" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [spreadNote, setSpreadNote] = useState<string | null>(null);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -148,6 +149,7 @@ export default function Dashboard() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
       setTasks(data.tasks ?? []);
+      setSpreadNote(typeof data.spread_note === "string" ? data.spread_note : null);
       setNotice(
         data.tasks?.length
           ? `Plan regenerated — ${data.tasks.length} tasks.`
@@ -545,6 +547,9 @@ export default function Dashboard() {
             <p className="mt-2.5 text-sm text-muted">
               {doneHours.toFixed(1)} of {totalHours.toFixed(1)} hours done across your 4-week plan.
             </p>
+            {spreadNote && (
+              <p className="mt-2 text-xs text-muted">{spreadNote}</p>
+            )}
           </section>
 
           {/* 4. upcoming */}

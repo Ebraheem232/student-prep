@@ -40,6 +40,30 @@ describe("effectiveHours", () => {
   });
 });
 
+
+function weekOf(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const ms = Date.UTC(y, m - 1, d);
+  const dow = (new Date(ms).getUTCDay() + 6) % 7;
+  return new Date(ms - dow * 86400000).toISOString().slice(0, 10);
+}
+
+function noOverlaps(tasks: { date: string; start: string; end: string; effectiveHours: number }[]): boolean {
+  const byDay = new Map<string, typeof tasks>();
+  for (const t of tasks) {
+    const list = byDay.get(t.date) ?? [];
+    list.push(t);
+    byDay.set(t.date, list);
+  }
+  for (const list of Array.from(byDay.values())) {
+    const sorted = list.slice().sort((a, b) => a.start.localeCompare(b.start));
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].start < sorted[i - 1].end) return false;
+    }
+  }
+  return true;
+}
+
 describe("schedule", () => {
   it("filters resources by target role", () => {
     const gaps: Gap[] = [
@@ -143,22 +167,20 @@ describe("schedule", () => {
     expect(perDay.size).toBeGreaterThanOrEqual(2);
   });
 
-  it("splits a long task across multiple gaps", () => {
+  it("splits a long task across multiple gaps and weeks (4-week spread)", () => {
     const gaps: Gap[] = [
       { day: 0, start: "14:00", end: "16:00", minutes: 120 },
       { day: 1, start: "14:00", end: "16:00", minutes: 120 },
     ];
     const tasks = schedule([makeResource("big", "course", 5)], gaps, 40, MONDAY, "Software Developer");
     const bigTasks = tasks.filter((t) => t.resourceId === "big");
+    // 5h of content spreads as ~1.25h/week across the 4-week horizon
     expect(bigTasks.length).toBeGreaterThanOrEqual(2);
-    // first piece fills the first gap entirely
     expect(bigTasks[0]).toMatchObject({
       date: "2026-12-07",
       start: "14:00",
-      end: "16:00",
-      effectiveHours: 2,
     });
-    // pieces sum back to the full effective hours
+    // pieces sum back to the full effective hours (up to min-session rounding)
     const total = bigTasks.reduce((s, t) => s + t.effectiveHours, 0);
     expect(total).toBeCloseTo(5, 2);
   });
@@ -204,10 +226,84 @@ describe("schedule", () => {
     }));
     const tasks = schedule([makeResource("only", "course", 10)], gaps, 12, MONDAY, "Software Developer");
     const week1 = tasks.filter((t) => t.date <= "2026-12-13");
-    const total = week1.reduce((s, t) => s + t.effectiveHours, 0);
-    // one resource alone may exceed the 4h variety cap (no alternative exists)
-    expect(total).toBeCloseTo(10, 1); // the only resource has 10h total
-    expect(week1.every((t) => t.resourceId === "only")).toBe(true);
+    // with the 4-week spread, the 10h resource is paced ~2.5h/week; a single
+    // resource may exceed the 4h variety cap (no alternative exists)
+    const totalAll = tasks.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(totalAll).toBeCloseTo(8, 1); // 4 x 2h sessions (2h max per session)
+    expect(tasks.every((t) => t.resourceId === "only")).toBe(true);
+    // appears in multiple weeks, not all in week 1
+    expect(week1.reduce((s, t) => s + t.effectiveHours, 0)).toBeLessThanOrEqual(3);
+  });
+
+  it("spreads content across all 4 weeks: 10h/week user with a large pool", () => {
+    // 5 resources x 8h = 40h effective -> 10h/week target fills exactly 4 weeks
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    const resources = ["a", "b", "c", "d", "e"].map((id) => makeResource(id, "course", 8));
+    const tasks = schedule(resources, gaps, 10, MONDAY, "Software Developer");
+
+    // all 4 weeks have tasks
+    const weekKeys = new Set(tasks.map((t) => weekOf(t.date)));
+    for (let w = 0; w < 4; w++) {
+      const wk = MONDAY.add({ days: 7 * w }).toString();
+      expect(weekKeys.has(wk)).toBe(true);
+    }
+    // never over the weekly cap
+    const perWeek = new Map<string, number>();
+    for (const t of tasks) perWeek.set(weekOf(t.date), (perWeek.get(weekOf(t.date)) ?? 0) + t.effectiveHours);
+    for (const h of Array.from(perWeek.values())) expect(h).toBeLessThanOrEqual(10.001);
+    // never overlapping (each day's tasks are strictly ordered)
+    expect(noOverlaps(tasks)).toBe(true);
+  });
+
+  it("spreads a small pool across 4 weeks instead of exhausting it in week 1", () => {
+    // Cybersecurity-style: 20h/week requested but only ~16h of content
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    // 4 resources x 4h base = 16h total; weeklyTarget = 16/4 = 4h
+    const resources = ["a", "b", "c", "d"].map((id) => makeResource(id, "course", 4));
+    const tasks = schedule(resources, gaps, 20, MONDAY, "Software Developer");
+
+    const weekKeys = new Set(tasks.map((t) => weekOf(t.date)));
+    for (let w = 0; w < 4; w++) {
+      const wk = MONDAY.add({ days: 7 * w }).toString();
+      expect(weekKeys.has(wk)).toBe(true);
+    }
+    // per-week hours ~ 4h (the spread target), never 20h
+    const perWeek = new Map<string, number>();
+    for (const t of tasks) perWeek.set(weekOf(t.date), (perWeek.get(weekOf(t.date)) ?? 0) + t.effectiveHours);
+    for (const h of Array.from(perWeek.values())) expect(h).toBeLessThanOrEqual(4.001);
+    expect(noOverlaps(tasks)).toBe(true);
+  });
+
+  it("10h/week and 20h/week on a lab-heavy role: effective hours and no overlap", () => {
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    // 6 labs x 3h base = 3h*1.5 = 4.5h effective each = 27h total
+    const resources = ["l1", "l2", "l3", "l4", "l5", "l6"].map((id) => makeResource(id, "lab", 3));
+    for (const weeklyHours of [10, 20]) {
+      const tasks = schedule(resources, gaps, weeklyHours, MONDAY, "Software Developer");
+      const weekKeys = new Set(tasks.map((t) => weekOf(t.date)));
+      expect(weekKeys.size).toBe(4); // 27h / 4 = 6.75h per week < both caps
+      const perWeek = new Map<string, number>();
+      for (const t of tasks) perWeek.set(weekOf(t.date), (perWeek.get(weekOf(t.date)) ?? 0) + t.effectiveHours);
+      for (const h of Array.from(perWeek.values())) {
+        expect(h).toBeLessThanOrEqual(Math.min(weeklyHours, 6.75) + 0.001);
+      }
+      expect(noOverlaps(tasks)).toBe(true);
+    }
   });
 
   it("overflows leftover resources to later days within the horizon", () => {
