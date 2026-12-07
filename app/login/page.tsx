@@ -27,10 +27,20 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  // client-side validation: empty fields never hit the API
+  const emailEmpty = email.trim() === "";
+  const passwordEmpty = password === "";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (emailEmpty || passwordEmpty) {
+      // shown under the offending fields; no API call
+      setSubmitted(true);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/login", {
@@ -85,7 +95,13 @@ export default function Login() {
               onChange={(e) => setEmail(e.target.value)}
               className={inputClass}
               placeholder="you@uni.edu.my"
+              aria-invalid={submitted && emailEmpty}
             />
+            {submitted && emailEmpty && (
+              <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                Enter your email.
+              </p>
+            )}
           </div>
 
           <div>
@@ -102,6 +118,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputClass} pr-20`}
                 placeholder="Your password"
+                aria-invalid={submitted && passwordEmpty}
               />
               <button
                 type="button"
@@ -112,6 +129,11 @@ export default function Login() {
                 {showPassword ? "Hide" : "Show"}
               </button>
             </div>
+            {submitted && passwordEmpty && (
+              <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
+                Enter your password.
+              </p>
+            )}
           </div>
 
           {error && (
