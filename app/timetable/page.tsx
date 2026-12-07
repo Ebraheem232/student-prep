@@ -86,6 +86,14 @@ export default function Timetable() {
   const [pasteText, setPasteText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  // import flow: pending parsed classes awaiting Replace/Add/Cancel
+  const [importDialog, setImportDialog] = useState<{
+    incoming: Slot[];
+    source: string;
+  } | null>(null);
+  // undo toast: previous slot list restorable for ~10s
+  const [undoState, setUndoState] = useState<{ slots: Slot[]; label: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [form, setForm] = useState<{
     day: number | null;
     editingIndex: number | null;
@@ -337,7 +345,7 @@ export default function Timetable() {
         setError("No class blocks were found in that image. You can still add classes manually.");
         return;
       }
-      setSlots(
+      beginImport(
         sortedSlots(
           found.map((f) => ({
             day: f.day,
@@ -345,11 +353,8 @@ export default function Timetable() {
             end: f.end_time.slice(0, 5),
           })),
         ),
+        "screenshot",
       );
-      setParseNote(
-        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving. Check that the last class of the week is listed.`,
-      );
-      setView("list");
     } catch (err) {
       setError(
         err instanceof Error && err.message === "canvas unavailable"
@@ -361,6 +366,67 @@ export default function Timetable() {
     }
   }
 
+  /** Common import entry: replace directly when empty, else ask. */
+  function beginImport(incoming: Slot[], source: string) {
+    if (slots.length === 0) {
+      commitImport(incoming, "replace", source);
+    } else {
+      setImportDialog({ incoming, source });
+    }
+  }
+
+  /** Apply the chosen import mode; record undo state for ~10s. */
+  function commitImport(incoming: Slot[], mode: "replace" | "add", source: string) {
+    const previous = slots;
+    let next: Slot[];
+    let skipped = 0;
+    if (mode === "replace") {
+      next = incoming;
+    } else {
+      // merge: skip exact duplicates and overlaps with existing classes
+      next = [...previous];
+      for (const inc of incoming) {
+        const dup = previous.some(
+          (s) => s.day === inc.day && s.start === inc.start && s.end === inc.end,
+        );
+        const overlaps = previous.some(
+          (s) =>
+            s.day === inc.day &&
+            toMin(inc.start) < toMin(s.end) &&
+            toMin(inc.end) > toMin(s.start),
+        );
+        if (dup || overlaps) skipped++;
+        else next.push(inc);
+      }
+      next = sortedSlots(next);
+    }
+    setSlots(next);
+    setImportDialog(null);
+    setView("list");
+    const n = next.length;
+    const skippedNote =
+      mode === "add" && skipped > 0 ? ` ${skipped} overlapping class${skipped === 1 ? "" : "es"} skipped.` : "";
+    setParseNote(
+      `We found ${incoming.length} class${incoming.length === 1 ? "" : "es"} from the ${source}.${skippedNote} Check them and fix any mistakes before saving. Check that the last class of the week is listed.`,
+    );
+    showUndo(previous, `${mode === "replace" ? "Replaced" : "Added"} — Undo?`);
+  }
+
+  /** Show the undo toast for ~10 seconds. */
+  function showUndo(previous: Slot[], label: string) {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setUndoState({ slots: previous, label });
+    undoTimer.current = setTimeout(() => setUndoState(null), 10_000);
+  }
+
+  function undo() {
+    if (!undoState) return;
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setSlots(undoState.slots);
+    setUndoState(null);
+    setParseNote("Restored the previous timetable.");
+  }
+
   function applyPastedText() {
     if (pasteText.trim().length === 0) return;
     const entries = parseTimetableText(pasteText);
@@ -369,13 +435,12 @@ export default function Timetable() {
       return;
     }
     setError(null);
-    setSlots(sortedSlots(entries.map((e) => ({ day: e.day, start: e.start, end: e.end }))));
-    setParseNote(
-      `We found ${entries.length} class block${entries.length === 1 ? "" : "s"} from the pasted text. Check them and fix any mistakes before saving. Check that the last class of the week is listed.`,
+    beginImport(
+      sortedSlots(entries.map((e) => ({ day: e.day, start: e.start, end: e.end }))),
+      "pasted text",
     );
     setPasteOpen(false);
     setPasteText("");
-    setView("list");
   }
 
   const slotCount = slots.length;
@@ -584,6 +649,66 @@ export default function Timetable() {
         </div>
       )}
 
+      {/* import dialog: replace or add */}
+      {importDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import classes"
+          onClick={() => setImportDialog(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setImportDialog(null);
+          }}
+        >
+          <div
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-5 shadow-lg sm:max-h-none sm:rounded-2xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-semibold text-ink">
+              We found {importDialog.incoming.length} class{importDialog.incoming.length === 1 ? "" : "es"}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Replace your current {slots.length} class{slots.length === 1 ? "" : "es"}, or add{" "}
+              {importDialog.incoming.length} to them?
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                onClick={() => commitImport(importDialog.incoming, "replace", importDialog.source)}
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              >
+                Replace all
+              </button>
+              <button
+                onClick={() => commitImport(importDialog.incoming, "add", importDialog.source)}
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+              >
+                Add to my classes
+              </button>
+              <button
+                onClick={() => setImportDialog(null)}
+                className="inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* undo toast */}
+      {undoState && (
+        <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl border border-line bg-card px-4 py-3 shadow-lg md:bottom-6">
+          <span className="text-sm text-ink">{undoState.label}</span>
+          <button
+            onClick={undo}
+            className="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
       ) : view === "list" ? (
@@ -749,6 +874,7 @@ export default function Timetable() {
               <span className="text-sm text-muted">Clear everything?</span>
               <button
                 onClick={() => {
+                  showUndo(slots, "Cleared — Undo?");
                   setSlots([]);
                   setConfirmClear(false);
                 }}
