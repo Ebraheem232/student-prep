@@ -160,10 +160,16 @@ export default function Dashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
+      const unmovedNote =
+        data.unmoved > 0
+          ? ` ${data.unmoved} task${data.unmoved === 1 ? "" : "s"} couldn't be moved — no free slot in the next 4 weeks.`
+          : "";
       setNotice(
         data.moved > 0
-          ? `Moved ${data.moved} missed task${data.moved === 1 ? "" : "s"} into your next free gaps.`
-          : "Nothing to reschedule — you're up to date.",
+          ? `Moved ${data.moved} task${data.moved === 1 ? "" : "s"}.${unmovedNote}`
+          : data.unmoved > 0
+            ? `Nothing could be moved — ${data.unmoved} task${data.unmoved === 1 ? "" : "s"} don't fit in your free gaps.`
+            : "Nothing to reschedule — you're up to date.",
       );
       // reload tasks to show the moved placements
       const t2 = await fetch("/api/tasks").then((r) => r.json());

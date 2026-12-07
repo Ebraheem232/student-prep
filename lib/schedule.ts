@@ -238,14 +238,21 @@ export function reschedule(
   tasks: ExistingTask[],
   gaps: Gap[],
   today: Temporal.PlainDate,
+  /** N3: minutes since midnight (KL). When set, TODAY's tasks whose end time
+   *  is already past count as missed, and nothing is placed before it. */
+  nowMin?: number,
 ): ExistingTask[] {
+  const todayStr = today.toString();
+  const isMissed = (t: ExistingTask) =>
+    t.status === "todo" &&
+    (t.date < todayStr ||
+      (nowMin !== undefined && t.date === todayStr && toMin(t.end) <= nowMin));
+
   const pastTodo = tasks
-    .filter((t) => t.status === "todo" && t.date < today.toString())
+    .filter(isMissed)
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 
-  const upcoming = tasks.filter(
-    (t) => !(t.status === "todo" && t.date < today.toString()),
-  );
+  const upcoming = tasks.filter((t) => !isMissed(t));
 
   if (pastTodo.length === 0) return tasks;
 
@@ -263,8 +270,12 @@ export function reschedule(
     let placed = false;
     for (const { date, gaps: dayGaps } of days) {
       for (const gap of dayGaps) {
-        const gapStart = toMin(gap.start);
+        const firstDay = date.equals(today);
+        // N3: never move a task into a slot that is already past
+        const notBefore = firstDay && nowMin !== undefined ? nowMin : 0;
+        const gapStart = Math.max(toMin(gap.start), notBefore);
         const gapEnd = toMin(gap.end);
+        if (gapEnd - gapStart < needMin) continue;
         const busy = (taken.get(date.toString()) ?? []).slice().sort((a, b) => a[0] - b[0]);
         // walk the gap, skipping past any conflicting interval
         let pos = gapStart;

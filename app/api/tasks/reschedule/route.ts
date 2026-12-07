@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
+function toMin2(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
 import { computeGaps } from "@/lib/gaps";
 import { reschedule } from "@/lib/schedule";
-import { todayInKl } from "@/lib/timezone";
+import { todayInKl, nowInKl } from "@/lib/timezone";
 import { BusySlot, ExistingTask } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +64,9 @@ export async function POST(req: NextRequest) {
     const before = new Map(
       tasks.map((t) => [t.id, { date: t.date, start: t.start, end: t.end }]),
     );
-    const moved = reschedule(tasks, gaps, today);
+    const nowDt = nowInKl();
+    const nowMin = nowDt.hour * 60 + nowDt.minute;
+    const moved = reschedule(tasks, gaps, today, nowMin);
 
     // persist only the tasks that actually changed date/start/end
     const changed = moved.filter((t) => {
@@ -81,8 +87,16 @@ export async function POST(req: NextRequest) {
       if (txError) throw txError;
     }
 
+    // report tasks that couldn't fit anywhere (still in the past)
+    const stillMissed = moved.filter(
+      (t) =>
+        t.status === "todo" &&
+        (t.date < today.toString() ||
+          (t.date === today.toString() && toMin2(t.end) <= nowMin)),
+    );
+
     return NextResponse.json(
-      { moved: changed.length },
+      { moved: changed.length, unmoved: stillMissed.length },
       { headers: NO_STORE },
     );
   } catch (e) {
