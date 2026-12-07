@@ -351,7 +351,7 @@ export default function Dashboard() {
             >
               {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
             </button>
-            <span className="pointer-events-none mt-1 hidden text-center text-xs leading-4 text-muted peer-hover:block">
+            <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
               Rebuild your 4-week plan from your current timetable and settings
             </span>
           </span>
@@ -364,7 +364,7 @@ export default function Dashboard() {
             >
               {busy === "email" ? "Sending…" : "Email my plan"}
             </button>
-            <span className="pointer-events-none mt-1 hidden text-center text-xs leading-4 text-muted peer-hover:block">
+            <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
               Send this plan to your email
             </span>
           </span>
@@ -411,20 +411,22 @@ export default function Dashboard() {
           <div className="space-y-6">
           {/* 3. Today FIRST among content */}
           <section>
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <h2 className="text-base font-semibold text-ink">
                 Today{today ? ` · ${formatDay(today)}` : ""}
               </h2>
-              <button
-                onClick={rescheduleMissed}
-                disabled={busy !== null}
-                title="Move unfinished past sessions into your next free slots"
-                className="peer inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
-              >
-                {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
-              </button>
-              <span className="pointer-events-none hidden text-xs leading-4 text-muted peer-hover:block">
-                Move unfinished past sessions into your next free slots
+              <span className="flex flex-col items-end">
+                <button
+                  onClick={rescheduleMissed}
+                  disabled={busy !== null}
+                  title="Move unfinished past sessions into your next free slots"
+                  className="peer inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
+                >
+                  {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
+                </button>
+                <span className="pointer-events-none text-right text-xs leading-4 text-muted">
+                  Move unfinished past sessions into your next free slots
+                </span>
               </span>
             </div>
             {todayTasks.length === 0 ? (
@@ -650,7 +652,7 @@ export default function Dashboard() {
                 Nothing scheduled in the next 7 days.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
                 {upcomingByDay.map(({ date, items }) => (
                   <div key={date} className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">

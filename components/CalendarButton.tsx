@@ -83,7 +83,7 @@ export default function CalendarButton({ disabled, onDownload }: CalendarButtonP
           </>
         )}
       </div>
-      <span className="pointer-events-none mt-1 hidden text-center text-xs leading-4 text-muted peer-hover:block">
+      <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
         Download your sessions for Google/Apple/Outlook calendar
       </span>
     </div>
