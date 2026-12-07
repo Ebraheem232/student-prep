@@ -14,7 +14,7 @@ const config: Config = {
         card: "var(--card)",
         ink: "var(--text)",
         muted: "var(--muted)",
-        line: "var(--border)",
+        line: "rgb(var(--line-rgb) / <alpha-value>)",
         accent: {
           DEFAULT: "var(--accent)",
           strong: "var(--accent-strong)",

@@ -556,9 +556,9 @@ export default function Dashboard() {
                 Nothing scheduled in the next 7 days.
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {upcomingByDay.map(({ date, items }) => (
-                  <div key={date} className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
+                  <div key={date} className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
                       {formatDay(date)}
                     </h3>
