@@ -447,6 +447,41 @@ describe("schedule", () => {
     expect(hoursWeek1).toBeLessThanOrEqual(8 - 3);
   });
 });
+  it("N2: 'not before now' clips only TODAY; later days start at 08:00", () => {
+    // 19:07 on Mon 7 Dec -> nowMin rounds up to 19:15
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "08:00",
+      end: "22:00",
+      minutes: 840,
+    }));
+    const tasks = schedule(
+      [makeResource("a", "course", 20)],
+      gaps,
+      10,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      19 * 60 + 15, // 19:15
+    );
+    // today's tasks start at/after 19:15
+    const today = tasks.filter((t) => t.date === "2026-12-07");
+    expect(today.length).toBeGreaterThan(0);
+    for (const t of today) {
+      const [h, m] = t.start.split(":").map(Number);
+      expect(h * 60 + m).toBeGreaterThanOrEqual(19 * 60 + 15);
+    }
+    // Tuesday's first task can start at 08:00
+    const tue = tasks.filter((t) => t.date === "2026-12-08");
+    expect(tue.length).toBeGreaterThan(0);
+    expect(tue[0].start).toBe("08:00");
+    // and the week beyond: Mon 14 Dec also starts at 08:00
+    const nextMon = tasks.filter((t) => t.date === "2026-12-14");
+    expect(nextMon.length).toBeGreaterThan(0);
+    expect(nextMon[0].start).toBe("08:00");
+  });
+
 
 describe("reschedule", () => {
   const gaps: Gap[] = [

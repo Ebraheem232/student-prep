@@ -129,10 +129,10 @@ export function schedule(
 
     for (const rawGap of dayGaps) {
       if (pool.length === 0) break;
-      // N2: on the first day, clip the gap to start no earlier than "now"
-      // (rounded up to the next 15 minutes)
+      // N2: clip to "now" (rounded up to 15 min) ONLY on today's date;
+      // every other day uses its full gaps
       let gapStart = rawGap.start;
-      if (firstDayNotBeforeMin !== undefined) {
+      if (firstDayNotBeforeMin !== undefined && date.equals(startDate)) {
         const clipped = Math.max(toMin(rawGap.start), firstDayNotBeforeMin);
         gapStart = fromMin(clipped);
       }
