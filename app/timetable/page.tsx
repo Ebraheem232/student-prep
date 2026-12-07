@@ -78,7 +78,12 @@ function slotsFromGrid(grid: boolean[][]): Slot[] {
 export default function Timetable() {
   const router = useRouter();
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [view, setView] = useState<"list" | "grid">(typeof window !== "undefined" && window.innerWidth < 640 ? "list" : "grid");
+  const [view, setView] = useState<"list" | "grid">("grid");
+  // small screens prefer List view; set on mount so SSR and client agree
+  // (the tab and the rendered content both read `view`)
+  useEffect(() => {
+    if (window.innerWidth < 640) setView("list");
+  }, []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -856,14 +861,14 @@ export default function Timetable() {
             </div>
             {/* hour rows (background grid + click targets) */}
             {Array.from({ length: HOUR_ROWS }, (_, h) => (
-              <div key={h} className="flex border-b border-line/30" style={{ height: HOUR_PX }}>
+              <div key={h} className="flex border-b border-line/40" style={{ height: HOUR_PX }}>
                 <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-line bg-card pr-1 pt-0.5 text-right text-xs text-muted">
                   {fromMin(GRID_START + h * 60)}
                 </div>
                 {DAYS.map((_, d) => (
                   <div
                     key={d}
-                    className="relative flex-1 cursor-pointer border-l border-line/30 bg-emerald-100/50 transition-colors duration-150 hover:bg-emerald-100/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20"
+                    className="relative flex-1 cursor-pointer border-l border-line/40 bg-emerald-100/50 transition-colors duration-150 hover:bg-emerald-100/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       // toggle the half-hour cell containing the click
@@ -891,7 +896,7 @@ export default function Timetable() {
               return (
                 <div
                   key={`${slot.day}-${slot.start}-${slot.end}`}
-                  className="pointer-events-none absolute z-10 overflow-hidden rounded-md border border-slate-400 bg-slate-500/40 px-1 py-0.5 text-[10px] font-semibold leading-tight text-slate-100 dark:border-slate-500 dark:bg-slate-500/30 dark:text-slate-200"
+                  className="pointer-events-none absolute z-10 overflow-hidden rounded-md border border-slate-500/60 bg-slate-500/40 px-1 py-0.5 text-[10px] font-semibold leading-tight text-slate-100 dark:border-slate-600/60 dark:bg-slate-500/30 dark:text-slate-200"
                   style={{
                     top: `${top + 33}px`, // below the sticky header
                     left: `calc(3.5rem + ${slot.day} * (100% - 3.5rem) / 7)`,

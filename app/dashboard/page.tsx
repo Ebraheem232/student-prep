@@ -562,9 +562,9 @@ export default function Dashboard() {
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
                       {formatDay(date)}
                     </h3>
-                    <ul className="mt-2 space-y-2">
+                    <ul className="mt-2 min-w-0 space-y-2 overflow-hidden">
                       {items.map((t) => (
-                        <li key={t.id} className="flex items-baseline gap-x-3">
+                        <li key={t.id} className="flex min-w-0 items-baseline gap-x-3 overflow-hidden">
                           <span className="shrink-0 font-mono text-xs text-muted">{t.start}–{t.end}</span>
                           <a
                             href={t.url}
