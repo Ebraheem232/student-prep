@@ -30,9 +30,29 @@ export default function Navbar() {
   const [userName, setUserName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // N1: localStorage shows the name instantly, but /api/me DECIDES the
+  // logged-in state (401 -> logged out, clear the stale name)
   useEffect(() => {
     setUserName(getUserName());
     setMenuOpen(false);
+    fetch("/api/me")
+      .then(async (res) => {
+        if (res.status === 401) {
+          setUserName(null);
+          try {
+            window.localStorage.removeItem("student-prep:userName");
+          } catch {
+            // localStorage unavailable
+          }
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        setUserName(data.name?.split(" ")[0] ?? null);
+      })
+      .catch(() => {
+        // network error: keep the local hint until the next load
+      });
   }, [pathname]);
 
   // name changes on /profile refresh the greeting immediately (L2)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getUserId, setUserName } from "@/lib/session";
+import { setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
@@ -51,9 +51,15 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // already logged in -> straight to the dashboard
+  // N1: the SERVER decides; /api/me 200 -> straight to the dashboard
   useEffect(() => {
-    if (getUserId()) router.replace("/dashboard");
+    fetch("/api/me")
+      .then((res) => {
+        if (res.ok) router.replace("/dashboard");
+      })
+      .catch(() => {
+        // network error: let the form proceed
+      });
   }, [router]);
 
   function update(field: keyof typeof form, value: string) {

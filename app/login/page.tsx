@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { setUserName } from "@/lib/session";
 
 const inputClass =
@@ -10,6 +10,18 @@ const inputClass =
 
 export default function Login() {
   const router = useRouter();
+  // N1: already logged in -> straight to the dashboard
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    fetch("/api/me")
+      .then((res) => {
+        if (res.ok) router.replace("/dashboard");
+      })
+      .catch(() => {
+        // network error: show the form
+      })
+      .finally(() => setChecking(false));
+  }, [router]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +57,10 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (checking) {
+    return <p className="py-8 text-center text-sm text-muted">Checking your session…</p>;
   }
 
   return (
