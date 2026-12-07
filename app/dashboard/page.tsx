@@ -262,6 +262,15 @@ export default function Dashboard() {
         (!today || t.date > today || (t.date === today && t.end > nowHHMM)),
     )
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))[0] ?? null;
+  // any task (done or earlier slot) before the next one -> "Next session:"
+  const hasEarlierTasks = nextTask
+    ? tasks.some(
+        (t) =>
+          t.id !== nextTask.id &&
+          (t.date < nextTask.date ||
+            (t.date === nextTask.date && t.start < nextTask.start)),
+      )
+    : false;
   const upcomingStart = today ? addDays(today, 1) : "";
   const upcomingEnd = today ? addDays(today, 7) : "";
   const upcoming = tasks.filter((t) => t.date >= upcomingStart && t.date <= upcomingEnd);
@@ -493,7 +502,7 @@ export default function Dashboard() {
             <section className="rounded-2xl border border-accent bg-accent-soft p-5 shadow-sm dark:shadow-none">
               <h2 className="text-base font-semibold text-ink">Next up</h2>
               <p className="mt-2 text-sm text-muted">
-                Your first session:{" "}
+                {hasEarlierTasks ? "Next session:" : "Your first session:"}{" "}
                 <span className="font-medium text-ink">
                   {formatDay(nextTask.date)} {nextTask.start}–{nextTask.end} ·{" "}
                   {nextTask.title} ({formatDuration(nextTask.effective_hours)})
@@ -555,13 +564,13 @@ export default function Dashboard() {
                     </h3>
                     <ul className="mt-2 space-y-2">
                       {items.map((t) => (
-                        <li key={t.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                          <span className="font-mono text-xs text-muted">{t.start}–{t.end}</span>
+                        <li key={t.id} className="flex items-baseline gap-x-3">
+                          <span className="shrink-0 font-mono text-xs text-muted">{t.start}–{t.end}</span>
                           <a
                             href={t.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`text-sm underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
+                            className={`min-w-0 flex-1 truncate text-sm underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
                               t.status === "done"
                                 ? "text-muted line-through"
                                 : "text-accent-strong dark:text-accent"
@@ -569,7 +578,7 @@ export default function Dashboard() {
                           >
                             {t.title}
                           </a>
-                          <span className="text-xs text-muted">{formatDuration(t.effective_hours)}</span>
+                          <span className="shrink-0 text-xs text-muted">{formatDuration(t.effective_hours)}</span>
                         </li>
                       ))}
                     </ul>

@@ -863,7 +863,7 @@ export default function Timetable() {
                 {DAYS.map((_, d) => (
                   <div
                     key={d}
-                    className="relative flex-1 cursor-pointer border-l border-line/30 bg-card transition-colors duration-150 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
+                    className="relative flex-1 cursor-pointer border-l border-line/30 bg-emerald-100/50 transition-colors duration-150 hover:bg-emerald-100/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       // toggle the half-hour cell containing the click
