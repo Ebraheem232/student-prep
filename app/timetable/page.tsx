@@ -705,16 +705,16 @@ export default function Timetable() {
             </p>
             <div className="mt-5 flex flex-col gap-2">
               <button
-                onClick={() => commitImport(importDialog.incoming, "replace", importDialog.source)}
+                onClick={() => commitImport(importDialog.incoming, "add", importDialog.source)}
                 className="inline-flex h-11 items-center justify-center rounded-xl bg-accent-strong px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
               >
-                Replace all
+                Add to my classes
               </button>
               <button
-                onClick={() => commitImport(importDialog.incoming, "add", importDialog.source)}
+                onClick={() => commitImport(importDialog.incoming, "replace", importDialog.source)}
                 className="inline-flex h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
               >
-                Add to my classes
+                Replace all
               </button>
               <button
                 onClick={() => setImportDialog(null)}
