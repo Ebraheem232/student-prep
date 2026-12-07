@@ -5,7 +5,10 @@
  * a trailing date is optional). A class time looks like
  * "08:30 AM (GMT+8) - 10:30 AM (GMT+8)" — 12-hour or 24-hour, with or
  * without the "(GMT+8)" parts. Each time range belongs to the most recent
- * day header above it. Everything else is ignored.
+ * day header above it. A line that is only a time range can be FOLLOWED by
+ * a plain course-name line, which becomes that class's label (APSpace
+ * lists the course name on the line after the time). Everything else is
+ * ignored.
  */
 
 const DAY_NAMES: Record<string, number> = {
@@ -86,11 +89,18 @@ export function parseTimetableText(text: string): ParsedEntry[] {
   let currentDay: number | null = null;
   const raw: { day: number; startMin: number; endMin: number; label?: string }[] = [];
 
-  for (const line of lines) {
+  // a line that is ONLY a time range (no other words) may be followed by
+  // a plain course-name line; remember such ranges so the next line can
+  // become their label
+  let pendingTimeOnly: { index: number }[] = [];
+
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     const headerMatch = DAY_HEADER_RE.exec(line);
     if (headerMatch) {
       const key = headerMatch[1].toLowerCase();
       currentDay = DAY_NAMES[key];
+      pendingTimeOnly = [];
       continue; // a header line is not also scanned for times
     }
     if (currentDay === null) continue;
@@ -99,6 +109,7 @@ export function parseTimetableText(text: string): ParsedEntry[] {
     // but be liberal: grab all non-overlapping matches)
     let rest = line;
     let consumed = 0;
+    const matchedHere: { index: number }[] = [];
     for (;;) {
       const m = RANGE_RE.exec(rest);
       if (!m) break;
@@ -111,10 +122,29 @@ export function parseTimetableText(text: string): ParsedEntry[] {
           endMin,
           label: labelFromLine(line, m.index),
         });
+        matchedHere.push({ index: raw.length - 1 });
       }
       rest = rest.slice(m.index + m[0].length);
       consumed += m.index + m[0].length;
       if (consumed > 500) break; // defensive cap
+    }
+
+    if (matchedHere.length > 0) {
+      // line contained time ranges: if the line was ONLY the range(s) (no
+      // label text before the first match), the NEXT non-empty line is
+      // probably the course name
+      const first = RANGE_RE.exec(line);
+      const timeOnly = first !== null && line.slice(0, first.index).trim() === "";
+      pendingTimeOnly = timeOnly ? matchedHere : [];
+    } else {
+      // a plain text line right after a time-only line: label it
+      const label = line.trim().slice(0, 40);
+      if (label.length >= 2 && pendingTimeOnly.length > 0) {
+        for (const { index } of pendingTimeOnly) {
+          if (raw[index] && !raw[index].label) raw[index].label = label;
+        }
+      }
+      pendingTimeOnly = [];
     }
   }
 

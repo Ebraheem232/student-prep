@@ -432,7 +432,7 @@ export default function Timetable() {
     if (entries.length === 0) {
       // inline error inside the dialog (M3), page state untouched
       setPasteError(
-        "No classes found. Copy your timetable from APSpace (select all on the timetable page) and paste it here.",
+        "No classes found. Copy your timetable text (e.g. from APSpace) and paste it here.",
       );
       return;
     }
@@ -545,7 +545,7 @@ export default function Timetable() {
           >
             <h2 className="text-base font-semibold text-ink">Paste timetable text</h2>
             <p className="mt-1 text-sm text-muted">
-              Select your timetable on APSpace, copy it, and paste it here.
+              Copy your timetable text (e.g. from APSpace) and paste it here.
               Parsed entirely on your device — nothing is sent or stored.
             </p>
             <textarea

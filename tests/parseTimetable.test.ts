@@ -126,3 +126,29 @@ AlsoBad 25:00 - 26:00`;
     expect(entries).toEqual([{ day: 0, start: "10:00", end: "11:00", label: "Good" }]);
   });
 });
+
+describe("label from the following line", () => {
+  it("a time-only line followed by a course-name line gets that label", () => {
+    const text = [
+      "Mon, 7 Dec",
+      "08:30 AM (GMT+8) - 10:30 AM (GMT+8)",
+      "CT127-3-2-PFDA-L-6 / PROGRAMMING FOR DATA ANALYSIS",
+      "",
+      "Tues, 8 Dec",
+      "11:00 AM (GMT+8) - 12:30 PM (GMT+8)",
+      "Introduction to Databases",
+    ].join("\n");
+    const entries = parseTimetableText(text);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].label).toBe("CT127-3-2-PFDA-L-6 / PROGRAMMING FOR DATA ANALYSIS".slice(0, 40));
+    expect(entries[0]).toMatchObject({ day: 0, start: "08:30", end: "10:30" });
+    expect(entries[1].label).toBe("Introduction to Databases");
+    expect(entries[1]).toMatchObject({ day: 1, start: "11:00", end: "12:30" });
+  });
+
+  it("a label BEFORE the time on the same line still wins", () => {
+    const text = ["Wednesday", "Physics 08:00 - 09:30", "Whatever comes after"].join("\n");
+    const entries = parseTimetableText(text);
+    expect(entries[0].label).toBe("Physics");
+  });
+});

@@ -7,14 +7,17 @@ University students lose hours every week to the gaps between classes, and gradu
 ## Features
 
 - **Timetable import three ways** — paste the text (parsed on your device, no AI), upload a screenshot (read by an AI vision model), or tap cells / add classes manually in the list and grid views.
-- **Gap-aware plan** — a 4-week plan placed into your actual free gaps, with 45-minute minimum sessions, a 2-hour session max, a 3-hour daily cap and your weekly-hours cap.
+- **Gap-aware plan** — a 4-week plan placed into your actual free gaps, paced to your weekly hours with a flexible daily cap (3–6h depending on your weekly target), 45-minute minimum sessions and a 2-hour session max. Saved profile changes regenerate the plan automatically.
+- **Weekends & public holidays by Malaysian state** — optionally use Saturday/Sunday and your state's public holidays (dates vary by state) as study time, spread evenly across the week.
 - **Dashboard** — progress bar, today's tasks with Mark Done, upcoming 7 days, regenerate and reschedule.
 - **Roadmap** — the 4-week plan grouped by week with per-week progress.
-- **AI coach** — reply to workplace scenarios, get an honest 1–10 score, specific feedback and a professional rewrite; recent attempts are kept.
+- **AI coach** — reply to a bank of role-specific workplace scenarios or AI-generated ones (signature-verified so text can't be tampered with), get an honest 1–10 score, specific feedback and a professional rewrite; recent attempts are kept.
+- **Role-specific resources first** — each track starts with content picked for your target role before shared fundamentals.
 - **Level badge** — Beginner → Intermediate → Advanced based on done hours and coach scores.
 - **Calendar export** — download your upcoming tasks as an `.ics` file that imports into Google Calendar, Apple Calendar and Outlook.
 - **Email my plan** — today's and the next 3 days' tasks emailed to your registered address.
 - **Accounts** — email + password, with delete-my-data (removes your profile, timetable, plan and coach history).
+- **Fast and close to you** — one shared session request per page load, cached page data for instant return visits, and Vercel's Singapore region (closest to Malaysian users and the Supabase project).
 
 ## Tech stack
 
@@ -45,10 +48,10 @@ Create the database by running `supabase/schema.sql` and `supabase/seed.sql` in 
 ## Known limitations
 
 - **No password reset, by design.** Passwords are hashed (scrypt) and unrecoverable; if you lose yours you must create a new account.
-- API calls identify the user by an unguessable id kept in the browser's localStorage. Proper session cookies are the next step.
-- Screenshot reading can miss the last class of the week, so results are always listed for review before saving.
+- Screenshot reading can occasionally miss a class, so results are always listed for your review before anything is saved.
 - Email sending depends on a third-party provider (Brevo) and a verified sender.
-- Plans cover 4 weeks from a curated resource list (~20 free resources).
+- Plans cover 4 weeks from a curated resource list (20 free resources across the four tracks).
+- Auth is signed HttpOnly session cookies with a server-side `session_version` (logout invalidates copied cookies); the edge middleware only does a fast cookie-shape check, with full verification in every API route.
 
 ---
 

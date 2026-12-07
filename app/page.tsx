@@ -27,7 +27,7 @@ export default function Home() {
             study plan — plus AI coaching for workplace soft skills.
           </p>
           <p className="mt-2 text-sm font-medium text-muted">
-            Built for APU students — works with your APSpace timetable.
+            Built for Malaysian university students — works with any timetable (APSpace, MyUM, i-Ma&apos;luum… or type it in).
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
@@ -49,7 +49,7 @@ export default function Home() {
         <div aria-hidden="true" className="mt-8 md:mt-0">
           <div className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
             <div className="flex items-center justify-between border-b border-line pb-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today · Mon 7 Dec</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today</p>
               <span className="text-sm font-semibold text-accent-strong dark:text-accent">23% ready</span>
             </div>
             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-line">
@@ -100,7 +100,7 @@ export default function Home() {
           {[
             {
               title: "Upload your timetable",
-              body: "Snap your APSpace timetable; the AI reads your classes.",
+              body: "Snap your university timetable; the AI reads your classes.",
               icon: (
                 <path d="M4 6h16v14H4zM8 3v4M16 3v4M4 10h16" strokeLinecap="round" />
               ),

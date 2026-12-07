@@ -417,12 +417,24 @@ export default function Dashboard() {
                             </a>
                             <button
                               onClick={() => toggleDone(t)}
-                              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors duration-150 ${
+                              disabled={t.status !== "done" && t.start > nowHHMM}
+                              title={
+                                t.status !== "done" && t.start > nowHHMM
+                                  ? `Available from ${t.start}`
+                                  : undefined
+                              }
+                              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                                 t.status === "done"
                                   ? "border border-emerald-400 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:border-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
                                   : "border border-line text-ink hover:border-accent hover:text-accent-strong dark:hover:border-accent dark:hover:text-accent"
                               }`}
-                              aria-label={t.status === "done" ? `Undo ${t.title}` : `Mark ${t.title} done`}
+                              aria-label={
+                                t.status === "done"
+                                  ? `Undo ${t.title}`
+                                  : t.start > nowHHMM
+                                    ? `${t.title} — available from ${t.start}`
+                                    : `Mark ${t.title} done`
+                              }
                             >
                               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                                 <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
