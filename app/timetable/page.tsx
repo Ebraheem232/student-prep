@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getUserId } from "@/lib/session";
+import { parseTimetableText } from "@/lib/parseTimetable";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const START_MIN = 8 * 60; // 08:00
@@ -68,6 +69,8 @@ export default function Timetable() {
   const [parsing, setParsing] = useState(false);
   const [parseNote, setParseNote] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const paintValue = useRef<boolean | null>(null);
 
@@ -245,6 +248,28 @@ export default function Timetable() {
     }
   }
 
+  /** Parse pasted text locally (no AI, no network) and fill the grid. */
+  function applyPastedText() {
+    if (pasteText.trim().length === 0) return;
+    const entries = parseTimetableText(pasteText);
+    if (entries.length === 0) {
+      setError("No class times found in that text. Day headers like \"Mon, 7 Dec\" must appear above the times.");
+      return;
+    }
+    setError(null);
+    // fill the grid from exact-minute entries (grid is 30-min cells; the
+    // entry list below shows the exact times for verification)
+    setGrid(gridFromSlots(entries.map((e) => ({ day: e.day, start_time: e.start, end_time: e.end }))));
+    const entryList = entries
+      .map((e) => `${DAYS[e.day]} ${e.start}-${e.end}`)
+      .join(", ");
+    setParseNote(
+      `We found ${entries.length} class block${entries.length === 1 ? "" : "s"} from the pasted text. Check them and fix any mistakes before saving. Check that the last class of the week is listed. Transcribed: ${entryList}`,
+    );
+    setPasteOpen(false);
+    setPasteText("");
+  }
+
   const busyCount = grid.flat().filter(Boolean).length;
   const freeHours = ((7 * ROWS - busyCount) * 0.5).toFixed(0);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -298,11 +323,64 @@ export default function Timetable() {
         >
           {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
         </button>
+        <button
+          onClick={() => setPasteOpen(true)}
+          disabled={parsing || loading}
+          className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+        >
+          Paste timetable text
+        </button>
         <p className="max-w-md text-xs text-muted">
           Crop out your name and student ID first. Your image is sent to the AI
-          to read the classes, is not stored, and is deleted right after.
+          to read the classes, is not stored, and is deleted right after. Pasted
+          text is parsed on your device and never sent anywhere.
         </p>
       </div>
+
+      {/* paste modal */}
+      {pasteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Paste timetable text"
+          onClick={() => setPasteOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-line bg-card p-5 shadow-lg sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-semibold text-ink">Paste timetable text</h2>
+            <p className="mt-1 text-sm text-muted">
+              Select your timetable on APSpace, copy it, and paste it here.
+              Parsed entirely on your device — nothing is sent or stored.
+            </p>
+            <textarea
+              id="paste-area"
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              rows={10}
+              placeholder={`Mon, 7 Dec\n08:30 AM (GMT+8) - 10:30 AM (GMT+8)\n11:00 AM (GMT+8) - 12:30 PM (GMT+8)\n\nTues, 8 Dec\n...`}
+              className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                onClick={() => setPasteOpen(false)}
+                className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={applyPastedText}
+                disabled={pasteText.trim().length === 0}
+                className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              >
+                Parse text
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
