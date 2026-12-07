@@ -38,6 +38,7 @@ interface ProfileData {
   major: string;
   target_role: string;
   weekly_hours: string;
+  include_weekends: boolean;
 }
 
 const inputClass =
@@ -94,6 +95,7 @@ export default function ProfilePage() {
           major: data.major ?? "",
           target_role: data.target_role ?? "",
           weekly_hours: data.weekly_hours ? String(data.weekly_hours) : "",
+          include_weekends: data.include_weekends === true,
         };
         setForm(loaded);
         setOriginal(loaded);
@@ -103,6 +105,11 @@ export default function ProfilePage() {
   }, [router]);
 
   function update(field: keyof ProfileData, value: string) {
+    setForm((f) => (f ? { ...f, [field]: value } : f));
+    setSaved(false);
+  }
+
+  function updateFlag(field: "include_weekends", value: boolean) {
     setForm((f) => (f ? { ...f, [field]: value } : f));
     setSaved(false);
   }
@@ -127,6 +134,7 @@ export default function ProfilePage() {
           major: form.major,
           target_role: form.target_role,
           weekly_hours: form.weekly_hours === "" ? undefined : Number(form.weekly_hours),
+          include_weekends: form.include_weekends,
         }),
       });
       const data = await res.json();
@@ -141,11 +149,12 @@ export default function ProfilePage() {
         // localStorage unavailable
       }
       setSaved(true);
-      // role or weekly hours changed -> plan should be regenerated
+      // role, weekly hours or weekend setting changed -> plan should be regenerated
       if (
         original &&
         (original.target_role !== form.target_role ||
-          original.weekly_hours !== form.weekly_hours)
+          original.weekly_hours !== form.weekly_hours ||
+          original.include_weekends !== form.include_weekends)
       ) {
         setNeedsRegen(true);
       }
@@ -319,6 +328,36 @@ export default function ProfilePage() {
                 onChange={(e) => update("weekly_hours", e.target.value)}
                 className={inputClass}
               />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3">
+              <div>
+                <label htmlFor="p-weekends" className="text-sm font-medium text-ink">
+                  Include weekends
+                </label>
+                <p className="mt-0.5 text-xs text-muted">
+                  Let the plan use Saturday and Sunday free time too.
+                </p>
+              </div>
+              <button
+                id="p-weekends"
+                type="button"
+                role="switch"
+                aria-checked={form.include_weekends}
+                onClick={() =>
+                  updateFlag("include_weekends", !form.include_weekends)
+                }
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
+                  form.include_weekends ? "bg-accent-strong" : "bg-line"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-150 ${
+                    form.include_weekends ? "translate-x-6" : "translate-x-1"
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
 
             <button

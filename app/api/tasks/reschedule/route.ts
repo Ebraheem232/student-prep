@@ -27,6 +27,21 @@ export async function POST(req: NextRequest) {
     const sb = getSupabase();
     const today = todayInKl();
 
+    // user's weekend preference; include_weekends may be missing until the
+    // schema patch is applied (defaults to false)
+    const { data: user, error: userErr } = await sb
+      .from("users")
+      .select("include_weekends")
+      .eq("id", userId)
+      .single();
+    if (userErr || !user) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404, headers: NO_STORE },
+      );
+    }
+    const includeWeekends = (user as { include_weekends?: boolean }).include_weekends === true;
+
     // all tasks (past todo tasks are the ones to move; future ones occupy gaps)
     const { data: rawTasks, error: tasksErr } = await sb
       .from("tasks")
@@ -66,7 +81,7 @@ export async function POST(req: NextRequest) {
     );
     const nowDt = nowInKl();
     const nowMin = nowDt.hour * 60 + nowDt.minute;
-    const moved = reschedule(tasks, gaps, today, nowMin);
+    const moved = reschedule(tasks, gaps, today, nowMin, includeWeekends);
 
     // persist only the tasks that actually changed date/start/end
     const changed = moved.filter((t) => {

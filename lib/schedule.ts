@@ -65,7 +65,11 @@ export function schedule(
   /** Minutes since midnight; on the FIRST day only slots starting at/after
    *  this are used (N2: never schedule in the past). */
   firstDayNotBeforeMin?: number,
+  /** When true the weekly hours may also be placed on Saturday and Sunday.
+   *  Default false: weekend free time is never used. */
+  includeWeekends?: boolean,
 ): ScheduledTask[] {
+  const usableGaps = includeWeekends ? gaps : gaps.filter((g) => g.day <= 4);
   const pool = resources
     .filter((r) => r.roleTags.includes(targetRole))
     .sort((a, b) => {
@@ -106,7 +110,7 @@ export function schedule(
   /** Max hours a single resource may take in one week when others are unfinished. */
   const MAX_HOURS_PER_RESOURCE_PER_WEEK = 4;
 
-  const days = daysFromGaps(gaps, startDate);
+  const days = daysFromGaps(usableGaps, startDate);
   // weekly consumption keyed by ISO week start (Monday) date string;
   // pre-loaded with hours already completed this week so the cap counts them
   const weeklyConsumed = new Map<string, number>(doneHoursByWeek);
@@ -246,6 +250,8 @@ export function reschedule(
   /** N3: minutes since midnight (KL). When set, TODAY's tasks whose end time
    *  is already past count as missed, and nothing is placed before it. */
   nowMin?: number,
+  /** When true missed tasks may be moved into Saturday/Sunday gaps too. */
+  includeWeekends?: boolean,
 ): ExistingTask[] {
   const todayStr = today.toString();
   const isMissed = (t: ExistingTask) =>
@@ -261,7 +267,8 @@ export function reschedule(
 
   if (pastTodo.length === 0) return tasks;
 
-  const days = daysFromGaps(gaps, today);
+  const usableGaps2 = includeWeekends ? gaps : gaps.filter((g) => g.day <= 4);
+  const days = daysFromGaps(usableGaps2, today);
   // occupied intervals per date (from existing future tasks), to avoid double-booking
   const taken = new Map<string, [number, number][]>();
   for (const t of upcoming) {

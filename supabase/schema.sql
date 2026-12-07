@@ -13,9 +13,13 @@ create table if not exists users (
   major text,
   target_role text not null,
   weekly_hours int not null default 5,
+  include_weekends boolean not null default false,
   level text not null default 'beginner' check (level in ('beginner','intermediate','advanced')),
   created_at timestamptz not null default now()
 );
+
+-- weekend toggle added post-launch; idempotent for existing deployments
+alter table users add column if not exists include_weekends boolean not null default false;
 
 -- email is unique, but /api/users upserts on it (on conflict do update) instead of failing
 create unique index if not exists users_email_key on users (email);

@@ -553,3 +553,111 @@ describe("reschedule", () => {
     expect(moved.end).toBe("14:00");
   });
 });
+
+describe("include weekends", () => {
+  // gaps only on Saturday (day 5) and Sunday (day 6)
+  const weekendGaps: Gap[] = [
+    { day: 5, start: "09:00", end: "13:00", minutes: 240 }, // Saturday
+    { day: 6, start: "09:00", end: "13:00", minutes: 240 }, // Sunday
+  ];
+
+  it("never places tasks on weekends by default", () => {
+    const tasks = schedule(
+      [makeResource("r", "course", 3)],
+      weekendGaps,
+      10,
+      MONDAY,
+      "Software Developer",
+    );
+    expect(tasks).toHaveLength(0);
+  });
+
+  it("uses Saturday and Sunday gaps when includeWeekends is true", () => {
+    // 2.5h is below the 4-week even-spread threshold, so all of it
+    // lands in the first weekend
+    const tasks = schedule(
+      [makeResource("r", "course", 2.5)],
+      weekendGaps,
+      10,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      undefined,
+      true,
+    );
+    expect(tasks.length).toBeGreaterThan(0);
+    // every task lands on the first Saturday (2026-12-12) or Sunday (2026-12-13)
+    for (const t of tasks) {
+      expect(["2026-12-12", "2026-12-13"]).toContain(t.date);
+    }
+  });
+
+  it("respects the weekly cap across all 7 days when weekends are included", () => {
+    // weekday + weekend gaps with plenty of room; weekly target 5h
+    const allWeekGaps: Gap[] = [
+      { day: 0, start: "09:00", end: "13:00", minutes: 240 },
+      { day: 5, start: "09:00", end: "13:00", minutes: 240 },
+      { day: 6, start: "09:00", end: "13:00", minutes: 240 },
+    ];
+    const tasks = schedule(
+      [makeResource("r", "course", 30)],
+      allWeekGaps,
+      5,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      undefined,
+      true,
+    );
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const hours = week1.reduce((s, t) => s + t.effectiveHours, 0);
+    // daily cap is 3h: Sat + Sun + Mon can host at most 9h, but the
+    // weekly 5h target must still be honoured exactly-ish
+    expect(hours).toBeLessThanOrEqual(5 + 0.01);
+    expect(hours).toBeGreaterThan(0);
+  });
+
+  it("keeps weekend days free on the same gaps without the flag", () => {
+    const allWeekGaps: Gap[] = [
+      { day: 0, start: "09:00", end: "13:00", minutes: 240 },
+      { day: 5, start: "09:00", end: "13:00", minutes: 240 },
+      { day: 6, start: "09:00", end: "13:00", minutes: 240 },
+    ];
+    const tasks = schedule(
+      [makeResource("r", "course", 30)],
+      allWeekGaps,
+      5,
+      MONDAY,
+      "Software Developer",
+    );
+    expect(tasks.some((t) => t.date === "2026-12-12")).toBe(false); // Sat
+    expect(tasks.some((t) => t.date === "2026-12-13")).toBe(false); // Sun
+  });
+
+  it("reschedule skips weekend gaps by default and uses them when enabled", () => {
+    // today is Friday; the missed task can only fit on the weekend
+    const today = Temporal.PlainDate.from("2026-12-11"); // Friday
+    const task: ExistingTask = {
+      id: "t1",
+      resourceId: "r1",
+      date: "2026-12-10",
+      start: "10:00",
+      end: "12:00",
+      effectiveHours: 2,
+      status: "todo",
+    };
+
+    // without weekends: weekend-only gaps are unusable, so the task
+    // keeps its original (missed) placement
+    const without = reschedule([task], weekendGaps, today);
+    expect(without.find((t) => t.id === "t1")!.date).toBe("2026-12-10");
+
+    // with weekends: this Saturday (2026-12-12)
+    const withWeekends = reschedule([task], weekendGaps, today, undefined, true);
+    const moved = withWeekends.find((t) => t.id === "t1")!;
+    expect(moved.date).toBe("2026-12-12");
+    expect(moved.start).toBe("09:00");
+  });
+});

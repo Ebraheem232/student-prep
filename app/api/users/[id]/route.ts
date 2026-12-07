@@ -30,7 +30,7 @@ export async function GET(
   try {
     const { data, error } = await getSupabase()
       .from("users")
-      .select("id, name, email, uni, year, major, target_role, weekly_hours, level")
+      .select("id, name, email, uni, year, major, target_role, weekly_hours, level, include_weekends")
       .eq("id", session.id)
       .single();
     if (error || !data) {
@@ -39,7 +39,12 @@ export async function GET(
         { status: 404, headers: NO_STORE },
       );
     }
-    return NextResponse.json(data, { headers: NO_STORE });
+    // include_weekends is undefined until the schema patch is applied
+    const withFlag = {
+      ...data,
+      include_weekends: (data as { include_weekends?: boolean }).include_weekends === true,
+    };
+    return NextResponse.json(withFlag, { headers: NO_STORE });
   } catch (e) {
     console.error("[api/users/:id] GET failed:", String(e).slice(0, 200));
     return NextResponse.json(
@@ -81,6 +86,7 @@ export async function PATCH(
     major: string;
     target_role: string;
     weekly_hours: number;
+    include_weekends: boolean;
   }> = {};
 
   if (typeof body.name === "string") {
@@ -140,6 +146,9 @@ export async function PATCH(
     }
     updates.weekly_hours = wh;
   }
+  if (typeof body.include_weekends === "boolean") {
+    updates.include_weekends = body.include_weekends;
+  }
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json(
@@ -153,7 +162,7 @@ export async function PATCH(
       .from("users")
       .update(updates)
       .eq("id", userId)
-      .select("id, name, uni, year, major, target_role, weekly_hours, level")
+      .select("id, name, uni, year, major, target_role, weekly_hours, level, include_weekends")
       .single();
 
     if (error || !data) {

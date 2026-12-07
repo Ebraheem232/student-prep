@@ -41,10 +41,10 @@ export async function POST(req: NextRequest) {
     const sb = getSupabase();
     const today = todayInKl();
 
-    // user
+    // user; include_weekends may be missing until the schema patch is applied
     const { data: user, error: userErr } = await sb
       .from("users")
-      .select("id, weekly_hours, target_role")
+      .select("id, weekly_hours, target_role, include_weekends")
       .eq("id", userId)
       .single();
     if (userErr || !user) {
@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
         { status: 404, headers: NO_STORE },
       );
     }
+    const includeWeekends = user.include_weekends === true;
 
     // plan generation limit: 10 per user per hour (M6)
     if (!checkIpHourly("plan-user", userId, 10)) {
@@ -170,6 +171,7 @@ export async function POST(req: NextRequest) {
       doneHoursByResource,
       doneHoursByWeek,
       nowMin,
+      includeWeekends,
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
