@@ -1,37 +1,49 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getUserId } from "@/lib/session";
 import { parseTimetableText } from "@/lib/parseTimetable";
+import { computeGaps } from "@/lib/gaps";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const START_MIN = 8 * 60; // 08:00
-const END_MIN = 22 * 60; // 22:00
+const DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+// list view range (wider, per spec); grid view keeps the classic 08:00-22:00 cells
+const LIST_START = 6 * 60;
+const LIST_END = 23 * 60;
+const GRID_START = 8 * 60;
+const GRID_END = 22 * 60;
 const ROW_MIN = 30;
-const ROWS = (END_MIN - START_MIN) / ROW_MIN; // 28
+const ROWS = (GRID_END - GRID_START) / ROW_MIN;
 
-function fmtTime(min: number): string {
-  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+interface Slot {
+  day: number;
+  start: string; // "HH:MM" exact minutes
+  end: string;
+  label?: string;
 }
 
-/** busy[d][row] = true when that 30-min cell is busy. */
-type Grid = boolean[][];
-
-function emptyGrid(): Grid {
-  return Array.from({ length: 7 }, () => Array<boolean>(ROWS).fill(false));
+function toMin(t: string): number {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function fromMin(mins: number): string {
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 }
 
-/** Cell states decoded from saved slots (day + "HH:MM" strings). */
-function gridFromSlots(slots: { day: number; start_time: string; end_time: string }[]): Grid {
-  const grid = emptyGrid();
+function sortedSlots(slots: Slot[]): Slot[] {
+  return [...slots].sort(
+    (a, b) => a.day - b.day || toMin(a.start) - toMin(b.start),
+  );
+}
+
+/** Convert exact-minute slots into the 30-min grid cells (for Grid view). */
+function gridFromSlots(slots: Slot[]): boolean[][] {
+  const grid = Array.from({ length: 7 }, () => Array<boolean>(ROWS).fill(false));
   for (const s of slots) {
-    const start = s.start_time.slice(0, 5);
-    const end = s.end_time.slice(0, 5);
-    const [sh, sm] = start.split(":").map(Number);
-    const [eh, em] = end.split(":").map(Number);
-    let r0 = Math.floor(((sh * 60 + sm) - START_MIN) / ROW_MIN);
-    let r1 = Math.ceil(((eh * 60 + em) - START_MIN) / ROW_MIN);
+    // clamp slot to the grid window 08:00-22:00
+    let r0 = Math.floor((toMin(s.start) - GRID_START) / ROW_MIN);
+    let r1 = Math.ceil((toMin(s.end) - GRID_START) / ROW_MIN);
     r0 = Math.max(0, r0);
     r1 = Math.min(ROWS, r1);
     for (let r = r0; r < r1; r++) grid[s.day][r] = true;
@@ -39,9 +51,9 @@ function gridFromSlots(slots: { day: number; start_time: string; end_time: strin
   return grid;
 }
 
-/** Merge consecutive busy cells per day into slots. */
-function gridToSlots(grid: Grid): { day: number; start_time: string; end_time: string }[] {
-  const slots = [];
+/** Merge consecutive busy grid cells per day back into (30-min) slots. */
+function slotsFromGrid(grid: boolean[][]): Slot[] {
+  const slots: Slot[] = [];
   for (let d = 0; d < 7; d++) {
     let r = 0;
     while (r < ROWS) {
@@ -53,8 +65,8 @@ function gridToSlots(grid: Grid): { day: number; start_time: string; end_time: s
       while (r < ROWS && grid[d][r]) r++;
       slots.push({
         day: d,
-        start_time: fmtTime(START_MIN + start * ROW_MIN),
-        end_time: fmtTime(START_MIN + r * ROW_MIN),
+        start: fromMin(GRID_START + start * ROW_MIN),
+        end: fromMin(GRID_START + r * ROW_MIN),
       });
     }
   }
@@ -63,7 +75,8 @@ function gridToSlots(grid: Grid): { day: number; start_time: string; end_time: s
 
 export default function Timetable() {
   const router = useRouter();
-  const [grid, setGrid] = useState<Grid>(emptyGrid);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [view, setView] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -72,6 +85,15 @@ export default function Timetable() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [form, setForm] = useState<{
+    day: number | null;
+    editingIndex: number | null;
+    start: string;
+    end: string;
+    label: string;
+  } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const paintValue = useRef<boolean | null>(null);
 
   useEffect(() => {
@@ -84,36 +106,128 @@ export default function Timetable() {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
-        setGrid(gridFromSlots(data.slots ?? []));
+        setSlots(
+          sortedSlots(
+            (data.slots ?? []).map(
+              (s: { day: number; start_time: string; end_time: string; label?: string }) => ({
+                day: s.day,
+                start: String(s.start_time).slice(0, 5),
+                end: String(s.end_time).slice(0, 5),
+                label: s.label ?? undefined,
+              }),
+            ),
+          ),
+        );
       })
       .catch(() => setError("Could not load your saved timetable."))
       .finally(() => setLoading(false));
   }, [router]);
 
+  // ---- free gaps per day (the selling point) ----
+  const gapsByDay = useMemo(() => {
+    const gaps = computeGaps(
+      slots.map((s) => ({ day: s.day, start: s.start, end: s.end })),
+      { dayStart: "08:00", dayEnd: "22:00", minGapMinutes: 30 },
+    );
+    const byDay = Array.from({ length: 7 }, () => [] as { start: string; end: string }[]);
+    for (const g of gaps) byDay[g.day].push({ start: g.start, end: g.end });
+    return byDay;
+  }, [slots]);
+
+  const totalFreeHours = useMemo(() => {
+    const mins = gapsByDay.flat().reduce((s, g) => s + (toMin(g.end) - toMin(g.start)), 0);
+    return (mins / 60).toFixed(1);
+  }, [gapsByDay]);
+
+  // ---- grid painting (Grid view) ----
+  const grid = useMemo(() => gridFromSlots(slots), [slots]);
+
   function cellDown(d: number, r: number) {
     const next = !grid[d][r];
     paintValue.current = next;
-    setGrid((g) => {
-      const copy = g.map((col) => col.slice());
-      copy[d][r] = next;
-      return copy;
-    });
+    const copy = grid.map((col) => col.slice());
+    copy[d][r] = next;
+    // grid edits replace the slots for that day with 30-min cells
+    const kept = slots.filter((s) => s.day !== d);
+    const daySlots = slotsFromGrid(copy).filter((s) => s.day === d);
+    setSlots(sortedSlots([...kept, ...daySlots]));
   }
 
   function cellEnter(d: number, r: number) {
     if (paintValue.current === null) return;
-    setGrid((g) => {
-      if (g[d][r] === paintValue.current) return g;
-      const copy = g.map((col) => col.slice());
-      copy[d][r] = paintValue.current!;
-      return copy;
-    });
+    if (grid[d][r] === paintValue.current) return;
+    const copy = grid.map((col) => col.slice());
+    copy[d][r] = paintValue.current!;
+    const kept = slots.filter((s) => s.day !== d);
+    const daySlots = slotsFromGrid(copy).filter((s) => s.day === d);
+    setSlots(sortedSlots([...kept, ...daySlots]));
   }
 
   function cellUp() {
     paintValue.current = null;
   }
 
+  // ---- add / edit / delete (List view) ----
+  function openAdd(day: number) {
+    setFormError(null);
+    setForm({ day, editingIndex: null, start: "09:00", end: "10:00", label: "" });
+  }
+
+  function openEdit(slot: Slot) {
+    setFormError(null);
+    setForm({
+      day: slot.day,
+      editingIndex: slots.indexOf(slot),
+      start: slot.start,
+      end: slot.end,
+      label: slot.label ?? "",
+    });
+  }
+
+  function submitForm() {
+    if (!form || form.day === null) return;
+    const startMin = toMin(form.start);
+    const endMin = toMin(form.end);
+    if (endMin <= startMin) {
+      setFormError("End time must be after the start time.");
+      return;
+    }
+    if (startMin < LIST_START || endMin > LIST_END) {
+      setFormError("Times must be within 06:00–23:00.");
+      return;
+    }
+    const others = slots.filter(
+      (s, i) => form.day === s.day && i !== form.editingIndex,
+    );
+    const overlaps = others.some(
+      (s) => startMin < toMin(s.end) && endMin > toMin(s.start),
+    );
+    if (overlaps) {
+      setFormError("That time overlaps another class on this day.");
+      return;
+    }
+    const next: Slot = {
+      day: form.day,
+      start: form.start,
+      end: form.end,
+      label: form.label.trim() || undefined,
+    };
+    if (form.editingIndex === null) {
+      setSlots(sortedSlots([...slots, next]));
+    } else {
+      const copy = slots.slice();
+      copy[form.editingIndex] = next;
+      setSlots(sortedSlots(copy));
+    }
+    setForm(null);
+    setFormError(null);
+  }
+
+  function deleteSlot(slot: Slot) {
+    setSlots((ss) => ss.filter((s) => s !== slot));
+  }
+
+  // ---- save ----
   async function save() {
     setError(null);
     const userId = getUserId();
@@ -126,7 +240,14 @@ export default function Timetable() {
       const saveRes = await fetch("/api/busy-slots", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, slots: gridToSlots(grid) }),
+        body: JSON.stringify({
+          userId,
+          slots: slots.map((s) => ({
+            day: s.day,
+            start_time: s.start,
+            end_time: s.end,
+          })),
+        }),
       });
       const saveData = await saveRes.json();
       if (!saveRes.ok) {
@@ -138,12 +259,9 @@ export default function Timetable() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
-      const planData = await planRes.json();
       if (!planRes.ok) {
-        // slots were saved; show plan error but still let them see the dashboard
+        const planData = await planRes.json();
         console.error("[timetable] plan generation failed:", planData.error);
-        router.push("/dashboard");
-        return;
       }
       router.push("/dashboard");
     } catch {
@@ -153,13 +271,7 @@ export default function Timetable() {
     }
   }
 
-  /**
-   * Downscale to at most 1600px wide / 4000px tall, add white padding
-   * (120px bottom, 20px other sides) and a neutral footer line inside the
-   * bottom padding — the vision model tends to drop the last line of
-   * content, so the footer acts as a decoy after the real last class.
-   * Re-encodes as JPEG (0.85), returns a data URL.
-   */
+  // ---- imports ----
   async function compressImage(file: File): Promise<string> {
     const bitmap = await createImageBitmap(file);
     const PAD_BOTTOM = 120;
@@ -182,7 +294,6 @@ export default function Timetable() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, side, side, w, h);
     bitmap.close();
-    // decoy footer inside the bottom padding
     ctx.fillStyle = "#9ca3af";
     ctx.font = `${Math.max(12, Math.round(14 * scale))}px sans-serif`;
     ctx.fillText("end of timetable", side, side + h + Math.round(bottom / 2));
@@ -191,7 +302,7 @@ export default function Timetable() {
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    e.target.value = ""; // allow re-selecting the same file
+    e.target.value = "";
     if (!file) return;
     const userId = getUserId();
     if (!userId) {
@@ -206,7 +317,6 @@ export default function Timetable() {
       setError("Please pick a PNG, JPEG or WebP image.");
       return;
     }
-
     setError(null);
     setParseNote(null);
     setParsing(true);
@@ -219,24 +329,27 @@ export default function Timetable() {
       });
       const data = await res.json();
       if (!res.ok) {
-        // leave the grid unchanged on failure
         setError(data.error ?? `Could not read the timetable (${res.status}).`);
         return;
       }
       const found: { day: number; start_time: string; end_time: string }[] = data.slots ?? [];
       if (found.length === 0) {
-        setError("No class blocks were found in that image. You can still tap cells manually.");
+        setError("No class blocks were found in that image. You can still add classes manually.");
         return;
       }
-      setGrid(gridFromSlots(found));
-      const entries: { day: string; start: string; end: string }[] = data.transcribed ?? [];
-      const entryList = entries
-        .map((t) => `${t.day} ${t.start}-${t.end}`)
-        .join(", ");
-      setParseNote(
-        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving. Check that the last class of the week is listed.` +
-          (entryList ? ` Transcribed: ${entryList}` : ""),
+      setSlots(
+        sortedSlots(
+          found.map((f) => ({
+            day: f.day,
+            start: f.start_time.slice(0, 5),
+            end: f.end_time.slice(0, 5),
+          })),
+        ),
       );
+      setParseNote(
+        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving. Check that the last class of the week is listed.`,
+      );
+      setView("list");
     } catch (err) {
       setError(
         err instanceof Error && err.message === "canvas unavailable"
@@ -248,31 +361,24 @@ export default function Timetable() {
     }
   }
 
-  /** Parse pasted text locally (no AI, no network) and fill the grid. */
   function applyPastedText() {
     if (pasteText.trim().length === 0) return;
     const entries = parseTimetableText(pasteText);
     if (entries.length === 0) {
-      setError("No class times found in that text. Day headers like \"Mon, 7 Dec\" must appear above the times.");
+      setError('No class times found in that text. Day headers like "Mon, 7 Dec" must appear above the times.');
       return;
     }
     setError(null);
-    // fill the grid from exact-minute entries (grid is 30-min cells; the
-    // entry list below shows the exact times for verification)
-    setGrid(gridFromSlots(entries.map((e) => ({ day: e.day, start_time: e.start, end_time: e.end }))));
-    const entryList = entries
-      .map((e) => `${DAYS[e.day]} ${e.start}-${e.end}`)
-      .join(", ");
+    setSlots(sortedSlots(entries.map((e) => ({ day: e.day, start: e.start, end: e.end }))));
     setParseNote(
-      `We found ${entries.length} class block${entries.length === 1 ? "" : "s"} from the pasted text. Check them and fix any mistakes before saving. Check that the last class of the week is listed. Transcribed: ${entryList}`,
+      `We found ${entries.length} class block${entries.length === 1 ? "" : "s"} from the pasted text. Check them and fix any mistakes before saving. Check that the last class of the week is listed.`,
     );
     setPasteOpen(false);
     setPasteText("");
+    setView("list");
   }
 
-  const busyCount = grid.flat().filter(Boolean).length;
-  const freeHours = ((7 * ROWS - busyCount) * 0.5).toFixed(0);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const slotCount = slots.length;
 
   return (
     <div>
@@ -280,18 +386,30 @@ export default function Timetable() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Your weekly timetable</h1>
           <p className="mt-1 text-sm text-muted">
-            Tap or drag cells to mark classes and commitments. Everything else is study time.
+            Mark your classes and commitments — everything else is study time.
           </p>
         </div>
-        <div className="flex items-center gap-4 text-xs font-medium">
-          <span className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
-            <span className="h-3 w-3 rounded-sm border border-rose-300 bg-rose-500/20 dark:border-rose-800" aria-hidden="true" />
-            Busy
-          </span>
-          <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-            <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-500/10" aria-hidden="true" />
-            Free
-          </span>
+        {/* view tabs */}
+        <div
+          className="flex rounded-xl border border-line bg-card p-1"
+          role="tablist"
+          aria-label="Timetable view"
+        >
+          {(["list", "grid"] as const).map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={`min-h-9 rounded-lg px-4 py-2 text-sm font-semibold capitalize transition-colors duration-150 ${
+                view === v
+                  ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              {v} view
+            </button>
+          ))}
         </div>
       </div>
 
@@ -382,108 +500,285 @@ export default function Timetable() {
         </div>
       )}
 
-      {loading ? (
-        <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
-      ) : (
-        <>
+      {/* add/edit class modal */}
+      {form && form.day !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={form.editingIndex === null ? "Add class" : "Edit class"}
+          onClick={() => setForm(null)}
+        >
           <div
-            className="mt-6 max-h-[70vh] overflow-auto rounded-2xl border border-line bg-card shadow-sm dark:shadow-none"
-            style={{ touchAction: "pan-x pan-y" }}
-            onPointerUp={cellUp}
-            onPointerLeave={cellUp}
+            className="w-full max-w-sm rounded-2xl border border-line bg-card p-5 shadow-lg sm:p-6"
+            onClick={(e) => e.stopPropagation()}
           >
-            <table className="select-none border-collapse text-xs">
-              <thead className="sticky top-0 z-20">
-                <tr>
-                  <th className="sticky left-0 z-30 border-b border-r border-line bg-card px-2 py-2.5 font-medium text-muted" />
-                  {DAYS.map((d) => (
-                    <th
-                      key={d}
-                      className="border-b border-l border-line bg-card px-3 py-2.5 font-semibold text-ink"
-                    >
-                      {d}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {Array.from({ length: ROWS }, (_, r) => (
-                  <tr key={r}>
-                    <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-line bg-card px-2 py-1 text-right text-muted">
-                      {fmtTime(START_MIN + r * ROW_MIN)}
-                    </td>
-                    {DAYS.map((_, d) => (
-                      <td
-                        key={d}
-                        onPointerDown={(e) => {
-                          e.preventDefault();
-                          cellDown(d, r);
-                        }}
-                        onPointerEnter={() => cellEnter(d, r)}
-                        className={`h-6 w-12 cursor-pointer border-b border-l border-line/50 transition-colors duration-150 ${
-                          grid[d][r]
-                            ? "border-rose-300 bg-rose-500/20 dark:border-rose-800"
-                            : "bg-card hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
-                        }`}
-                        aria-label={`${DAYS[d]} ${fmtTime(START_MIN + r * ROW_MIN)} ${
-                          grid[d][r] ? "busy" : "free"
-                        }`}
-                      />
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-              {freeHours} free hours per week
-              <span className="ml-2 font-normal text-muted">
-                ({gridToSlots(grid).length} busy slot{gridToSlots(grid).length === 1 ? "" : "s"})
-              </span>
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {confirmClear ? (
-                <>
-                  <span className="text-sm text-muted">Clear everything?</span>
-                  <button
-                    onClick={() => {
-                      setGrid(emptyGrid());
-                      setConfirmClear(false);
-                    }}
-                    className="min-h-11 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors duration-150 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
-                  >
-                    Yes, clear
-                  </button>
-                  <button
-                    onClick={() => setConfirmClear(false)}
-                    className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
-                  >
-                    Keep
-                  </button>
-                </>
-              ) : (
-                busyCount > 0 && (
-                  <button
-                    onClick={() => setConfirmClear(true)}
-                    className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-700"
-                  >
-                    Clear all
-                  </button>
-                )
+            <h2 className="text-base font-semibold text-ink">
+              {form.editingIndex === null ? `Add class · ${DAY_FULL[form.day]}` : "Edit class"}
+            </h2>
+            <div className="mt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="class-start" className="mb-1.5 block text-sm font-medium text-ink">
+                    Start time
+                  </label>
+                  <input
+                    id="class-start"
+                    type="time"
+                    step={300}
+                    value={form.start}
+                    onChange={(e) => setForm({ ...form, start: e.target.value })}
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="class-end" className="mb-1.5 block text-sm font-medium text-ink">
+                    End time
+                  </label>
+                  <input
+                    id="class-end"
+                    type="time"
+                    step={300}
+                    value={form.end}
+                    onChange={(e) => setForm({ ...form, end: e.target.value })}
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="class-label" className="mb-1.5 block text-sm font-medium text-ink">
+                  Label (optional)
+                </label>
+                <input
+                  id="class-label"
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  placeholder="SDM Lecture"
+                  className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                />
+              </div>
+              {formError && (
+                <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
+                  {formError}
+                </p>
               )}
-              <button
-                onClick={save}
-                disabled={saving}
-                className="min-h-11 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
-              >
-                {saving ? "Saving and planning…" : "Save and generate my plan"}
-              </button>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => setForm(null)}
+                  className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={submitForm}
+                  className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                >
+                  {form.editingIndex === null ? "Add class" : "Save changes"}
+                </button>
+              </div>
             </div>
           </div>
-        </>
+        </div>
       )}
+
+      {loading ? (
+        <div className="mt-8 text-sm text-muted">Loading your timetable…</div>
+      ) : view === "list" ? (
+        <div className="mt-6 space-y-4">
+          {/* summary */}
+          <p className="text-sm font-medium text-ink">
+            {slotCount} class{slotCount === 1 ? "" : "es"}
+            <span className="ml-2 font-normal text-emerald-700 dark:text-emerald-400">
+              {totalFreeHours} free hours per week
+            </span>
+          </p>
+
+          {/* day sections */}
+          {DAYS.map((d, di) => {
+            const daySlots = slots.filter((s) => s.day === di);
+            const dayGaps = gapsByDay[di];
+            return (
+              <section
+                key={d}
+                className={`rounded-2xl border p-4 shadow-sm dark:shadow-none sm:p-5 ${
+                  daySlots.length === 0
+                    ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-500/5"
+                    : "border-line bg-card"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-semibold text-ink">{DAY_FULL[di]}</h2>
+                  <button
+                    onClick={() => openAdd(di)}
+                    className="min-h-9 rounded-lg border border-indigo-300 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                  >
+                    + Add class
+                  </button>
+                </div>
+
+                {daySlots.length === 0 ? (
+                  <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">
+                    No classes: free all day
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {daySlots.map((s) => {
+                      const durMin = toMin(s.end) - toMin(s.start);
+                      const durLabel =
+                        durMin >= 60
+                          ? `${Math.floor(durMin / 60)}h${durMin % 60 ? ` ${durMin % 60}m` : ""}`
+                          : `${durMin}m`;
+                      return (
+                        <li
+                          key={`${s.day}-${s.start}-${s.end}`}
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-line bg-background px-3.5 py-3 dark:bg-background/60"
+                        >
+                          <span className="font-mono text-sm font-medium text-ink">
+                            {s.start} - {s.end}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                            {durLabel}
+                          </span>
+                          {s.label && (
+                            <span className="truncate text-sm text-muted">{s.label}</span>
+                          )}
+                          <span className="ml-auto flex gap-1.5">
+                            <button
+                              onClick={() => openEdit(s)}
+                              aria-label={`Edit ${s.label ?? s.start + " class"}`}
+                              className="min-h-9 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteSlot(s)}
+                              aria-label={`Delete ${s.label ?? s.start + " class"}`}
+                              className="min-h-9 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-700 dark:hover:text-rose-400"
+                            >
+                              Delete
+                            </button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {dayGaps.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {dayGaps.map((g) => (
+                      <span
+                        key={g.start}
+                        className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-400"
+                      >
+                        Free {g.start} - {g.end}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          className="mt-6 max-h-[70vh] overflow-auto rounded-2xl border border-line bg-card shadow-sm dark:shadow-none"
+          style={{ touchAction: "pan-x pan-y" }}
+          onPointerUp={cellUp}
+          onPointerLeave={cellUp}
+        >
+          <table className="select-none border-collapse text-xs">
+            <thead className="sticky top-0 z-20">
+              <tr>
+                <th className="sticky left-0 z-30 border-b border-r border-line bg-card px-2 py-2.5 font-medium text-muted" />
+                {DAYS.map((d) => (
+                  <th
+                    key={d}
+                    className="border-b border-l border-line bg-card px-3 py-2.5 font-semibold text-ink"
+                  >
+                    {d}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: ROWS }, (_, r) => (
+                <tr key={r}>
+                  <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-line bg-card px-2 py-1 text-right text-muted">
+                    {fromMin(GRID_START + r * ROW_MIN)}
+                  </td>
+                  {DAYS.map((_, d) => (
+                    <td
+                      key={d}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        cellDown(d, r);
+                      }}
+                      onPointerEnter={() => cellEnter(d, r)}
+                      className={`h-6 w-12 cursor-pointer border-b border-l border-line/50 transition-colors duration-150 ${
+                        grid[d][r]
+                          ? "border-rose-300 bg-rose-500/20 dark:border-rose-800"
+                          : "bg-card hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
+                      }`}
+                      aria-label={`${DAYS[d]} ${fromMin(GRID_START + r * ROW_MIN)} ${
+                        grid[d][r] ? "busy" : "free"
+                      }`}
+                    />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* actions */}
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          {totalFreeHours} free hours per week
+          <span className="ml-2 font-normal text-muted">
+            ({slotCount} class{slotCount === 1 ? "" : "es"})
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {confirmClear ? (
+            <>
+              <span className="text-sm text-muted">Clear everything?</span>
+              <button
+                onClick={() => {
+                  setSlots([]);
+                  setConfirmClear(false);
+                }}
+                className="min-h-11 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors duration-150 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+              >
+                Yes, clear
+              </button>
+              <button
+                onClick={() => setConfirmClear(false)}
+                className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+              >
+                Keep
+              </button>
+            </>
+          ) : (
+            slotCount > 0 && (
+              <button
+                onClick={() => setConfirmClear(true)}
+                className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-700"
+              >
+                Clear all
+              </button>
+            )
+          )}
+          <button
+            onClick={save}
+            disabled={saving}
+            className="min-h-11 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          >
+            {saving ? "Saving and planning…" : "Save and generate my plan"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
