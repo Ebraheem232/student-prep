@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 /**
  * Auth guard for app pages. Without a well-formed, unexpired sp_session
  * cookie, /dashboard /roadmap /coach /timetable /profile redirect to /login.
+ * With a valid-looking cookie, /login and /onboarding redirect to
+ * /dashboard (no sign-up flash for logged-in users).
  *
  * The edge runtime cannot use Node's crypto module, so the HMAC signature
  * and session_version are NOT verified here — the API routes verify them
@@ -10,10 +12,11 @@ import { NextRequest, NextResponse } from "next/server";
  * cookie would still get 401s from every API and the page's own /api/me
  * check.
  *
- * /, /login, /onboarding and /api/* are untouched.
+ * / and /api/* are untouched.
  */
 
 const PROTECTED = ["/dashboard", "/roadmap", "/coach", "/timetable", "/profile"];
+const AUTH_PAGES = ["/login", "/onboarding"];
 
 function hasSessionShape(cookie: string | undefined): boolean {
   if (!cookie) return false;
@@ -31,9 +34,6 @@ function hasSessionShape(cookie: string | undefined): boolean {
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (!PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
-    return NextResponse.next();
-  }
 
   // find the sp_session cookie
   let cookie: string | undefined;
@@ -46,17 +46,34 @@ export function middleware(req: NextRequest) {
       }
     }
   }
+  const loggedIn = hasSessionShape(cookie);
 
-  if (hasSessionShape(cookie)) {
-    return NextResponse.next();
+  if (PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    if (loggedIn) return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
 
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
-  return NextResponse.redirect(url);
+  if (AUTH_PAGES.includes(pathname) && loggedIn) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/dashboard";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/roadmap/:path*", "/coach/:path*", "/timetable/:path*", "/profile/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/roadmap/:path*",
+    "/coach/:path*",
+    "/timetable/:path*",
+    "/profile/:path*",
+    "/login",
+    "/onboarding",
+  ],
 };

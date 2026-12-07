@@ -3,6 +3,7 @@ import { getSupabase } from "@/lib/db";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 import { STATES } from "@/lib/holidays";
+import { effectiveHours } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -56,7 +57,27 @@ export async function GET(
       include_weekends: (data as { include_weekends?: boolean }).include_weekends === true,
       state: typeof (data as { state?: unknown }).state === "string" ? (data as { state: string }).state : "",
     };
-    return NextResponse.json(withFlag, { headers: NO_STORE });
+
+    // total effective study hours for the user's track (profile hint);
+    // non-critical: null when the lookup fails
+    let contentHours: number | null = null;
+    try {
+      const { data: rawRes, error: resErr } = await getSupabase()
+        .from("resources")
+        .select("type, base_hours")
+        .contains("role_tags", [data.target_role]);
+      if (!resErr && rawRes) {
+        contentHours = rawRes.reduce(
+          (s: number, r: { type: string; base_hours: number }) =>
+            s + effectiveHours(Number(r.base_hours), r.type as "course" | "lab" | "video" | "article"),
+          0,
+        );
+      }
+    } catch {
+      // hint stays hidden
+    }
+
+    return NextResponse.json({ ...withFlag, content_hours: contentHours }, { headers: NO_STORE });
   } catch (e) {
     console.error("[api/users/:id] GET failed:", String(e).slice(0, 200));
     return NextResponse.json(

@@ -198,8 +198,8 @@ export async function POST(req: NextRequest) {
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
-    // spread info: effective hours available for the role vs the user's
-    // weekly target, so the UI can explain a lighter plan
+    // plan info: remaining content for the role, when the user will finish
+    // it at their weekly hours, or how much their free time actually fits
     const totalAvailable = resources
       .filter((r) => r.roleTags.includes(targetRole))
       .reduce(
@@ -211,10 +211,25 @@ export async function POST(req: NextRequest) {
           ),
         0,
       );
-    const spreadNote =
-      totalAvailable / 4 < weeklyHours
-        ? `Your plan has ${totalAvailable.toFixed(1)}h of content, so we've scheduled about ${(totalAvailable / 4).toFixed(1)}h/week across 4 weeks (you chose ${weeklyHours}h/week).`
-        : null;
+    const placedHours = tasks.reduce((s, t) => s + t.effectiveHours, 0);
+    let spreadNote: string | null = null;
+    if (tasks.length === 0) {
+      // nothing could be placed; the gaps message covers this
+      spreadNote = null;
+    } else if (placedHours + 0.05 < totalAvailable) {
+      // asked for more hours than the free time / caps could host
+      spreadNote = `You asked for ${weeklyHours}h/week; your free time fits about ${placedHours.toFixed(1)}h/week.`;
+    } else {
+      // all content placed: when does the plan end?
+      const lastDate = tasks.map((t) => t.date).sort().at(-1) as string;
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        timeZone: "Asia/Kuala_Lumpur",
+      });
+      spreadNote = `At ${weeklyHours}h/week you'll finish all ${totalAvailable.toFixed(1)}h of ${targetRole} content by ${fmt.format(new Date(`${lastDate}T12:00:00+08:00`))}. After that, keep practising in the Coach.`;
+    }
 
     // idempotent regenerate: delete todo >= today, insert new, keep done
     const { error: txError } = await sb.rpc("regenerate_tasks", {

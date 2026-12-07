@@ -109,20 +109,10 @@ export function schedule(
     // fully-completed resources leave the pool entirely
     .filter((item) => item.remaining > 0);
 
-  // spread the content evenly across the 4-week horizon: cap the weekly
-  // target at totalAvailable/4 so the pool reaches week 4 instead of being
-  // exhausted in week 1. Only applies when there is enough content to
-  // spread meaningfully (>= one minimum session per week); tiny pools
-  // keep the user's weekly hours and pack as before.
-  const totalAvailable = pool.reduce((s2, item) => s2 + item.remaining, 0);
-  const MIN_SESSION_HOURS = 45 / 60;
-  const canSpread = totalAvailable >= MIN_SESSION_HOURS * PLAN_HORIZON_WEEKS;
-  const weeklyTarget = canSpread
-    ? Math.max(
-        MIN_SESSION_HOURS,
-        Math.min(weeklyHours, totalAvailable / PLAN_HORIZON_WEEKS),
-      )
-    : weeklyHours;
+  // the user's weekly hours ARE the weekly target. If content runs out
+  // before week 4 the plan just ends earlier; if the hours don't fit the
+  // free gaps/daily cap, the UI explains that separately.
+  const weeklyTarget = Math.max(45 / 60, weeklyHours);
 
   /** Max effective study hours placed on any single day. */
   const DAILY_CAP_HOURS = 3;
@@ -141,18 +131,43 @@ export function schedule(
   // hours already placed per resource in the current week (for the variety cap)
   const weekResourceHours = new Map<string, number>();
 
+  // when weekends/holidays are included, spread each week's remaining
+  // budget across the week's remaining days WITH free time (Mon-Sun plus
+  // holidays), at least one minimum session; unused budget carries forward
+  const usableDays = days.filter((d) => d.gaps.length > 0);
+  const remainingUsableByWeek = new Map<string, number>();
+  for (const d of usableDays) {
+    const wk = d.date.subtract({ days: d.date.dayOfWeek - 1 }).toString();
+    remainingUsableByWeek.set(wk, (remainingUsableByWeek.get(wk) ?? 0) + 1);
+  }
+
   for (const { date, gaps: dayGaps } of days) {
     const weekKey = date.subtract({ days: (date.dayOfWeek - 1) }).toString();
     if (!weekResourceHours.size || !tasks.some((t) => weekStartOfKey(t.date) === weekKey)) {
       // entering a new week: reset per-resource counters
       weekResourceHours.clear();
     }
-    // remaining weekly allowance, further capped per day
-    let budget = Math.min(
-      weeklyTarget - (weeklyConsumed.get(weekKey) ?? 0),
-      DAILY_CAP_HOURS,
-    );
+
+    // remaining weekly allowance for the rest of this week
+    const weekRemaining = weeklyTarget - (weeklyConsumed.get(weekKey) ?? 0);
+    let budget: number;
+    if (dayGaps.length === 0) {
+      budget = 0; // nothing placeable today
+    } else if (includeWeekends) {
+      // spread across the remaining usable days of this week
+      const daysLeft = remainingUsableByWeek.get(weekKey) ?? 1;
+      const share = weekRemaining / daysLeft;
+      budget = Math.min(DAILY_CAP_HOURS, Math.max(MIN_SESSION_MINUTES / 60, share));
+    } else {
+      // weekdays only: keep the previous eager fill, capped per day
+      budget = Math.min(weekRemaining, DAILY_CAP_HOURS);
+    }
     const dayBudgetStart = budget;
+    // consume this day's share of the weekly spread (only on usable days;
+    // gapless days must not eat into the remaining-day count)
+    if (dayGaps.length > 0) {
+      remainingUsableByWeek.set(weekKey, Math.max(0, (remainingUsableByWeek.get(weekKey) ?? 0) - 1));
+    }
 
     for (const rawGap of dayGaps) {
       if (pool.length === 0) break;

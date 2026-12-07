@@ -1,6 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 export default function Home() {
+  // logged-in users skip the sign-up funnel: CTA goes straight to the app
+  const [loggedIn, setLoggedIn] = useState(false);
+  useEffect(() => {
+    fetch("/api/me")
+      .then((res) => setLoggedIn(res.ok))
+      .catch(() => setLoggedIn(false));
+  }, []);
+  const ctaHref = loggedIn ? "/dashboard" : "/onboarding";
+  const ctaLabel = loggedIn ? "Open my dashboard" : "Start now";
+
   return (
     <div className="space-y-16 pb-16">
       {/* ---------- hero ---------- */}
@@ -18,10 +31,10 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
-              href="/onboarding"
+              href={ctaHref}
               className="inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
             >
-              Start now
+              {ctaLabel}
             </Link>
             <a
               href="#how-it-works"
@@ -134,10 +147,10 @@ export default function Home() {
               borrow from.
             </p>
             <Link
-              href="/onboarding"
+              href={ctaHref}
               className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong"
             >
-              Try your first scenario
+              {loggedIn ? "Practise with the coach" : "Try your first scenario"}
             </Link>
           </div>
           <div aria-hidden="true" className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">

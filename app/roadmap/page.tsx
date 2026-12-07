@@ -89,16 +89,19 @@ export default function Roadmap() {
         if (!weeklyHours) return;
         const tasksRes = await fetch("/api/tasks");
         const tasksData = tasksRes.ok ? await tasksRes.json() : { tasks: [] };
-        const totalHours = (tasksData.tasks ?? []).reduce(
-          (sum: number, t: { effective_hours: number }) => sum + t.effective_hours,
-          0,
+        const allTasks: { date: string; effective_hours: number }[] = tasksData.tasks ?? [];
+        if (!allTasks.length) return;
+        const totalHours = allTasks.reduce((s, t) => s + t.effective_hours, 0);
+        const lastDate = allTasks.map((t) => t.date).sort().at(-1) as string;
+        const fmt = new Intl.DateTimeFormat("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          timeZone: "Asia/Kuala_Lumpur",
+        });
+        setSpreadNote(
+          `At ${weeklyHours}h/week you'll finish all ${totalHours.toFixed(1)}h by ${fmt.format(new Date(`${lastDate}T12:00:00+08:00`))}. After that, keep practising in the Coach.`,
         );
-        const scheduledPerWeek = totalHours / 4;
-        if (scheduledPerWeek + 0.05 < weeklyHours) {
-          setSpreadNote(
-            `Your plan has ${totalHours.toFixed(1)}h of content, so we've scheduled about ${scheduledPerWeek.toFixed(1)}h/week across 4 weeks (you chose ${weeklyHours}h/week).`,
-          );
-        }
       } catch {
         // note is non-critical
       }

@@ -58,6 +58,8 @@ export default function ProfilePage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // total effective hours in the user's track, for the weekly-hours hint
+  const [contentHours, setContentHours] = useState<number | null>(null);
 
   /** Delete the account; the DB cascades dependent rows. */
   async function deleteAccount() {
@@ -100,6 +102,9 @@ export default function ProfilePage() {
           include_weekends: data.include_weekends === true,
           state: typeof data.state === "string" ? data.state : "",
         };
+        if (typeof data.content_hours === "number" && data.content_hours > 0) {
+          setContentHours(data.content_hours);
+        }
         setForm(loaded);
         setOriginal(loaded);
       })
@@ -334,6 +339,11 @@ export default function ProfilePage() {
                 onChange={(e) => update("weekly_hours", e.target.value)}
                 className={inputClass}
               />
+              {contentHours !== null && (
+                <p className="mt-1 text-xs text-muted">
+                  Your track has about {contentHours.toFixed(0)}h of content.
+                </p>
+              )}
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">

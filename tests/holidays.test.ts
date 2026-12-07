@@ -205,3 +205,78 @@ describe("reschedule with holidays", () => {
     expect(moved.date).toBe("2027-01-01");
   });
 });
+
+describe("weekend + holiday usage when the toggle is on", () => {
+  // gaps every day Mon-Sun 08:00-20:00; 60h of content so the pool survives
+  const allWeekGaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+    day,
+    start: "08:00",
+    end: "20:00",
+    minutes: 720,
+  }));
+  // Selangor: 25 Dec (Christmas) and 1 Jan (New Year) are both holidays
+  const selangorHolidays = new Map<string, Holiday>();
+  for (const h of HOLIDAYS) {
+    if (h.date === "2026-12-25" || h.date === "2027-01-01") {
+      // New Year needs a matching state to apply
+      if (h.date === "2027-01-01" || h.states === null) selangorHolidays.set(h.date, h);
+    }
+  }
+
+  it("toggle ON with 10h/week: Sat/Sun sessions appear", () => {
+    const tasks = schedule(
+      [makeResource("r", 60)],
+      allWeekGaps,
+      10,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      undefined,
+      true,
+    );
+    // MONDAY is 2026-12-21, so week 1's weekend is 26/27 Dec
+    const sat = tasks.filter((t) => t.date === "2026-12-26");
+    const sun = tasks.filter((t) => t.date === "2026-12-27");
+    expect(sat.length + sun.length).toBeGreaterThan(0);
+    // and the weekly cap still holds for week 1
+    const w1 = tasks.filter((t) => t.date <= "2026-12-27").reduce((s, t) => s + t.effectiveHours, 0);
+    expect(w1).toBeLessThanOrEqual(10.01);
+  });
+
+  it("toggle ON: 25 Dec and 1 Jan (Selangor) get sessions", () => {
+    const tasks = schedule(
+      [makeResource("r", 60)],
+      allWeekGaps,
+      10,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      undefined,
+      true,
+      selangorHolidays,
+    );
+    expect(tasks.some((t) => t.date === "2026-12-25")).toBe(true);
+    expect(tasks.some((t) => t.date === "2027-01-01")).toBe(true);
+  });
+
+  it("toggle OFF: no Sat/Sun and no holiday sessions", () => {
+    const tasks = schedule(
+      [makeResource("r", 60)],
+      allWeekGaps,
+      10,
+      MONDAY,
+      "Software Developer",
+      new Map(),
+      new Map(),
+      undefined,
+      false,
+      selangorHolidays,
+    );
+    expect(tasks.some((t) => t.date === "2026-12-26")).toBe(false); // Sat
+    expect(tasks.some((t) => t.date === "2026-12-27")).toBe(false); // Sun
+    expect(tasks.some((t) => t.date === "2026-12-25")).toBe(false); // Christmas
+    expect(tasks.some((t) => t.date === "2027-01-01")).toBe(false); // New Year
+  });
+});
