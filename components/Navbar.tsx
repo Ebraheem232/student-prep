@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LogoMark from "@/components/LogoMark";
-import { clearUserId } from "@/lib/session";
+import { clearSession, getUserName } from "@/lib/session";
 
 const LINKS = [
   { href: "/dashboard", label: "Plan" },
@@ -14,102 +14,152 @@ const LINKS = [
   { href: "/profile", label: "Profile" },
 ];
 
+// pages where the fixed bottom tab bar is hidden (auth + landing)
+const HIDE_TABS = ["/", "/login", "/onboarding"];
+
+const TABS = [
+  { href: "/dashboard", label: "Plan", icon: <path d="M4 5h16v4H4zM4 11h16v8H4z" strokeLinejoin="round" /> },
+  { href: "/timetable", label: "Timetable", icon: <path d="M4 6h16v14H4zM8 3v4M16 3v4M4 10h16" strokeLinecap="round" /> },
+  { href: "/coach", label: "Coach", icon: <path d="M12 3a8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8 8 8 0 018-8zM8 12h3l1-3 2 6 1-3h1" strokeLinecap="round" strokeLinejoin="round" /> },
+  { href: "/profile", label: "Profile", icon: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM5 20a7 7 0 0114 0" strokeLinecap="round" /> },
+];
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [userName, setUserName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // user's first name from the stored session (fetched via API in pages;
-  // here we only need it for the greeting chip, so read from localStorage user name)
   useEffect(() => {
-    setUserName(window.localStorage.getItem("student-prep:userName"));
+    setUserName(getUserName());
+    setMenuOpen(false);
   }, [pathname]);
 
-  function switchUser() {
-    clearUserId();
-    window.localStorage.removeItem("student-prep:userName");
-    router.push("/onboarding");
+  function logout() {
+    clearSession();
+    router.push("/");
   }
 
+  const showTabs = !HIDE_TABS.includes(pathname);
+
   return (
-    <nav className="sticky top-0 z-40 border-b border-line bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-ink">
-          <LogoMark className="h-6 w-6" />
-          <span className="hidden text-sm sm:inline">Student Workplace Prep</span>
-          <span className="text-sm sm:hidden">SWP</span>
-        </Link>
+    <>
+      <nav className="sticky top-0 z-40 border-b border-line bg-background/80 backdrop-blur-md">
+        <div
+          className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6"
+          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+        >
+          <Link href="/" className="flex items-center gap-2 font-semibold text-ink">
+            <LogoMark className="h-6 w-6" />
+            <span className="hidden text-sm sm:inline">Student Workplace Prep</span>
+            <span className="text-sm sm:hidden">SWP</span>
+          </Link>
 
-        {/* desktop links */}
-        <div className="ml-4 hidden items-center gap-1 text-sm md:flex">
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`rounded-lg px-3 py-2 transition-colors duration-150 ${
-                pathname === l.href
-                  ? "bg-indigo-50 font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"
-                  : "text-muted hover:bg-card hover:text-ink"
-              }`}
-            >
-              {l.label}
-            </Link>
-          ))}
-        </div>
-
-        <div className="ml-auto flex items-center gap-2">
+          {/* desktop links (logged in) */}
           {userName && (
-            <span className="hidden text-sm text-muted sm:inline">
-              Hi, {userName}
-            </span>
-          )}
-          {userName && (
-            <button
-              onClick={switchUser}
-              className="rounded-lg border border-line px-3 py-2 text-sm text-muted transition-colors duration-150 hover:border-rose-300 hover:text-rose-600 dark:hover:border-rose-700 dark:hover:text-rose-400"
-            >
-              Switch user
-            </button>
+            <div className="ml-4 hidden items-center gap-1 text-sm md:flex">
+              {LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className={`rounded-lg px-3 py-2 transition-colors duration-150 ${
+                    pathname === l.href
+                      ? "bg-indigo-50 font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"
+                      : "text-muted hover:bg-card hover:text-ink"
+                  }`}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
           )}
 
-          {/* mobile menu button */}
-          <button
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-expanded={menuOpen}
-            aria-label="Toggle menu"
-            className="rounded-lg border border-line p-2 text-muted md:hidden"
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              {menuOpen ? (
-                <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-              ) : (
-                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-              )}
-            </svg>
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            {userName ? (
+              <>
+                <span className="hidden text-sm text-muted sm:inline">Hi, {userName}</span>
+                <div className="relative">
+                  <button
+                    onClick={() => setMenuOpen((v) => !v)}
+                    aria-expanded={menuOpen}
+                    aria-label="Account menu"
+                    className="min-h-11 rounded-lg border border-line p-2 text-muted"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      {menuOpen ? (
+                        <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+                      ) : (
+                        <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+                      )}
+                    </svg>
+                  </button>
+                  {menuOpen && (
+                    <div className="absolute right-0 mt-2 w-44 rounded-xl border border-line bg-card p-1 shadow-lg">
+                      <Link
+                        href="/profile"
+                        className="block rounded-lg px-3 py-3 text-sm text-ink hover:bg-background"
+                      >
+                        Profile
+                      </Link>
+                      <button
+                        onClick={logout}
+                        className="block w-full rounded-lg px-3 py-3 text-left text-sm text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
+                      >
+                        Log out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-card"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/onboarding"
+                  className="min-h-11 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </nav>
 
-      {/* mobile dropdown */}
-      {menuOpen && (
-        <div className="border-t border-line px-4 py-2 md:hidden">
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              onClick={() => setMenuOpen(false)}
-              className={`block rounded-lg px-3 py-3 text-sm ${
-                pathname === l.href
-                  ? "bg-indigo-50 font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"
-                  : "text-muted"
-              }`}
-            >
-              {l.label}
-            </Link>
-          ))}
-        </div>
+      {/* fixed bottom tab bar (phones, logged-in app pages) */}
+      {showTabs && userName && (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur-md md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          aria-label="Main navigation"
+        >
+          <div className="flex h-14 items-stretch">
+            {TABS.map((t) => {
+              const active = pathname === t.href;
+              return (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
+                    active ? "text-indigo-600 dark:text-indigo-400" : "text-muted"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    {t.icon}
+                  </svg>
+                  {t.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       )}
-    </nav>
+    </>
   );
 }

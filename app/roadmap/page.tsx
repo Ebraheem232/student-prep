@@ -62,7 +62,7 @@ export default function Roadmap() {
   useEffect(() => {
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     fetch(`/api/tasks?userId=${encodeURIComponent(userId)}`)

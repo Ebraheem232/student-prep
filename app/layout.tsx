@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Navbar from "@/components/Navbar";
 import "./globals.css";
@@ -20,14 +20,23 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.className} min-h-screen bg-background text-ink antialiased`}>
+      <body className={`${inter.className} min-h-dvh bg-background text-ink antialiased`}>
         <Navbar />
-        <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">{children}</main>
+        {/* pb-20 keeps content clear of the fixed bottom tab bar on phones */}
+        <main className="mx-auto w-full max-w-5xl px-4 py-8 pb-20 sm:px-6 md:pb-8">
+          {children}
+        </main>
       </body>
     </html>
   );

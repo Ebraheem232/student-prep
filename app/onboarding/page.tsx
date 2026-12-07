@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { setUserId } from "@/lib/session";
+import { useEffect, useState } from "react";
+import { getUserId, setUserId, setUserName } from "@/lib/session";
 
 const ROLES = [
   {
@@ -28,13 +29,15 @@ const ROLES = [
 ];
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
+  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
 
 export default function Onboarding() {
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
     email: "",
+    password: "",
+    confirm: "",
     uni: "",
     year: "",
     major: "",
@@ -45,6 +48,11 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // already logged in -> straight to the dashboard
+  useEffect(() => {
+    if (getUserId()) router.replace("/dashboard");
+  }, [router]);
+
   function update(field: keyof typeof form, value: string) {
     setForm((f) => ({ ...f, [field]: value }));
   }
@@ -54,6 +62,9 @@ export default function Onboarding() {
     if (field === "name" && form.name.trim().length < 2) return "Please enter your name";
     if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return "That doesn't look like an email";
+    if (field === "password" && (form.password.length < 8 || form.password.length > 72))
+      return "Between 8 and 72 characters";
+    if (field === "confirm" && form.confirm !== form.password) return "Passwords don't match";
     if (field === "year" && form.year === "") return "Pick your year";
     if (field === "target_role" && form.target_role === "") return "Pick a role";
     if (field === "weekly_hours" && !(Number(form.weekly_hours) >= 1 && Number(form.weekly_hours) <= 40))
@@ -64,6 +75,10 @@ export default function Onboarding() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (form.password !== form.confirm) {
+      setError("Passwords don't match");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/users", {
@@ -72,6 +87,7 @@ export default function Onboarding() {
         body: JSON.stringify({
           name: form.name,
           email: form.email,
+          password: form.password,
           uni: form.uni,
           year: form.year === "" ? undefined : Number(form.year),
           major: form.major,
@@ -86,9 +102,9 @@ export default function Onboarding() {
       }
       try {
         setUserId(data.user_id);
-        window.localStorage.setItem("student-prep:userName", form.name.trim().split(" ")[0]);
+        setUserName(form.name.trim().split(" ")[0]);
       } catch {
-        // localStorage unavailable; continue
+        // localStorage unavailable
       }
       router.push("/timetable");
     } catch {
@@ -102,7 +118,7 @@ export default function Onboarding() {
     <div className="mx-auto max-w-xl py-4">
       <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Let&apos;s build your plan
+          Create your account
         </h1>
         <p className="mt-2 text-sm text-muted">
           Two minutes now, a realistic four-week plan after.
@@ -117,6 +133,7 @@ export default function Onboarding() {
               <input
                 id="name"
                 required
+                autoComplete="name"
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
                 onBlur={() => setTouched((t) => ({ ...t, name: true }))}
@@ -136,6 +153,7 @@ export default function Onboarding() {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={form.email}
                 onChange={(e) => update("email", e.target.value)}
@@ -150,11 +168,61 @@ export default function Onboarding() {
             </div>
 
             <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
+                Password *
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={72}
+                value={form.password}
+                onChange={(e) => update("password", e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                aria-invalid={!!fieldError("password")}
+                className={inputClass}
+                placeholder="8+ characters"
+              />
+              <p className="mt-1.5 text-xs text-muted">
+                Choose a password you&apos;ll remember. We can&apos;t recover or
+                reset passwords. If you lose it, you&apos;ll need to create a new
+                account.
+              </p>
+              {fieldError("password") && (
+                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{fieldError("password")}</p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="confirm" className="mb-1.5 block text-sm font-medium text-ink">
+                Confirm password *
+              </label>
+              <input
+                id="confirm"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={form.confirm}
+                onChange={(e) => update("confirm", e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+                aria-invalid={!!fieldError("confirm")}
+                className={inputClass}
+                placeholder="Repeat your password"
+              />
+              {fieldError("confirm") && (
+                <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{fieldError("confirm")}</p>
+              )}
+            </div>
+
+            <div>
               <label htmlFor="uni" className="mb-1.5 block text-sm font-medium text-ink">
                 University
               </label>
               <input
                 id="uni"
+                autoComplete="organization"
                 value={form.uni}
                 onChange={(e) => update("uni", e.target.value)}
                 className={inputClass}
@@ -242,6 +310,7 @@ export default function Onboarding() {
             <input
               id="weekly_hours"
               type="number"
+              inputMode="numeric"
               required
               min={1}
               max={40}
@@ -268,9 +337,24 @@ export default function Onboarding() {
             disabled={loading}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
-            {loading ? "Saving…" : "Continue to timetable"}
+            {loading ? "Creating account…" : "Continue to timetable"}
           </button>
         </form>
+
+        <div className="mt-6 space-y-2">
+          <p className="text-sm text-muted">
+            Already have an account?{" "}
+            <Link href="/login" className="font-semibold text-indigo-700 underline dark:text-indigo-400">
+              Log in
+            </Link>
+          </p>
+          <p className="text-xs leading-relaxed text-muted">
+            We store your profile (name, email, role, weekly hours) and your
+            plan. Passwords are stored hashed — even we can&apos;t read them.
+            Timetable images and pasted text are never stored. You can delete
+            your data anytime from the dashboard.
+          </p>
+        </div>
       </div>
     </div>
   );

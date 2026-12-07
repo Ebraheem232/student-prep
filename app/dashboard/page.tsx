@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { getUserId } from "@/lib/session";
+import { clearSession, getUserId, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
 
 interface Task {
@@ -52,6 +52,8 @@ export default function Dashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // "today" in Asia/Kuala_Lumpur, computed on the client via Intl
   const klToday = useMemo(() => {
@@ -66,7 +68,7 @@ export default function Dashboard() {
   useEffect(() => {
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     fetch(`/api/tasks?userId=${encodeURIComponent(userId)}`)
@@ -223,7 +225,7 @@ export default function Dashboard() {
 
   const firstName =
     typeof window !== "undefined"
-      ? window.localStorage.getItem("student-prep:userName") ?? "there"
+      ? getUserName() ?? "there"
       : "there";
 
   function greeting(): string {
@@ -231,6 +233,31 @@ export default function Dashboard() {
     if (h < 12) return "Good morning";
     if (h < 18) return "Good afternoon";
     return "Good evening";
+  }
+
+  /** Delete the account; the DB cascades dependent rows. */
+  async function deleteAccount() {
+    const userId = getUserId();
+    if (!userId) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/users/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Could not delete the account.");
+        setDeleting(false);
+        return;
+      }
+      clearSession();
+      router.push("/");
+    } catch {
+      setError("Network error — could not delete the account.");
+      setDeleting(false);
+    }
   }
 
   /** Download upcoming todo tasks as a .ics file (client-side only). */
@@ -525,6 +552,45 @@ export default function Dashboard() {
           </section>
         </>
       )}
+
+      {/* danger zone */}
+      <section className="mt-8 rounded-2xl border border-line bg-card p-5 dark:shadow-none">
+        <h2 className="text-base font-semibold text-ink">Danger zone</h2>
+        <p className="mt-1 text-sm text-muted">
+          Deleting your account removes your profile, timetable, plan and coach
+          history permanently.
+        </p>
+        {confirmDelete ? (
+          <div className="mt-4 space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-800 dark:bg-rose-950">
+            <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
+              Really delete your account and all data? This cannot be undone.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={deleteAccount}
+                disabled={deleting}
+                className="min-h-11 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleting ? "Deleting…" : "Yes, delete everything"}
+              </button>
+              <button
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="min-h-11 rounded-xl border border-line px-5 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Keep my account
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setConfirmDelete(true)}
+            className="mt-4 min-h-11 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors duration-150 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+          >
+            Delete my account and data
+          </button>
+        )}
+      </section>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getUserId, setUserId } from "@/lib/session";
+import { getUserId, setUserName } from "@/lib/session";
 
 const ROLES = [
   {
@@ -38,7 +38,7 @@ interface ProfileData {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
+  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -53,7 +53,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     fetch(`/api/users/${encodeURIComponent(userId)}`)
@@ -105,8 +105,7 @@ export default function ProfilePage() {
         return;
       }
       try {
-        setUserId(data.id);
-        window.localStorage.setItem("student-prep:userName", form.name.trim().split(" ")[0]);
+        setUserName(form.name.trim().split(" ")[0]);
       } catch {
         // localStorage unavailable
       }
@@ -289,6 +288,7 @@ export default function ProfilePage() {
               <input
                 id="p-hours"
                 type="number"
+                inputMode="numeric"
                 required
                 min={1}
                 max={40}

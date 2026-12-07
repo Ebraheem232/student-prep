@@ -99,7 +99,7 @@ export default function Timetable() {
   useEffect(() => {
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     fetch(`/api/busy-slots?userId=${encodeURIComponent(userId)}`)
@@ -232,7 +232,7 @@ export default function Timetable() {
     setError(null);
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     setSaving(true);
@@ -306,7 +306,7 @@ export default function Timetable() {
     if (!file) return;
     const userId = getUserId();
     if (!userId) {
-      router.replace("/onboarding");
+      router.replace("/login");
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
@@ -458,14 +458,14 @@ export default function Timetable() {
       {/* paste modal */}
       {pasteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Paste timetable text"
           onClick={() => setPasteOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-line bg-card p-5 shadow-lg sm:p-6"
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-5 shadow-lg sm:max-h-none sm:rounded-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-base font-semibold text-ink">Paste timetable text</h2>
@@ -479,7 +479,7 @@ export default function Timetable() {
               onChange={(e) => setPasteText(e.target.value)}
               rows={10}
               placeholder={`Mon, 7 Dec\n08:30 AM (GMT+8) - 10:30 AM (GMT+8)\n11:00 AM (GMT+8) - 12:30 PM (GMT+8)\n\nTues, 8 Dec\n...`}
-              className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -503,14 +503,17 @@ export default function Timetable() {
       {/* add/edit class modal */}
       {form && form.day !== null && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={form.editingIndex === null ? "Add class" : "Edit class"}
           onClick={() => setForm(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setForm(null);
+          }}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-line bg-card p-5 shadow-lg sm:p-6"
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-5 shadow-lg sm:max-h-none sm:rounded-2xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-base font-semibold text-ink">
@@ -528,7 +531,7 @@ export default function Timetable() {
                     step={300}
                     value={form.start}
                     onChange={(e) => setForm({ ...form, start: e.target.value })}
-                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
                 <div>
@@ -541,7 +544,7 @@ export default function Timetable() {
                     step={300}
                     value={form.end}
                     onChange={(e) => setForm({ ...form, end: e.target.value })}
-                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                 </div>
               </div>
@@ -554,7 +557,7 @@ export default function Timetable() {
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   placeholder="SDM Lecture"
-                  className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
               {formError && (
