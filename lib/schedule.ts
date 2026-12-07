@@ -83,15 +83,23 @@ export function schedule(
   const MAX_SESSION_HOURS = 2;
   /** Minimum study session / free-gap length used for placing tasks. */
   const MIN_SESSION_MINUTES = 45;
+  /** Max hours a single resource may take in one week when others are unfinished. */
+  const MAX_HOURS_PER_RESOURCE_PER_WEEK = 4;
 
   const days = daysFromGaps(gaps, startDate);
   // weekly consumption keyed by ISO week start (Monday) date string;
   // pre-loaded with hours already completed this week so the cap counts them
   const weeklyConsumed = new Map<string, number>(doneHoursByWeek);
   const tasks: ScheduledTask[] = [];
+  // hours already placed per resource in the current week (for the variety cap)
+  const weekResourceHours = new Map<string, number>();
 
   for (const { date, gaps: dayGaps } of days) {
     const weekKey = date.subtract({ days: (date.dayOfWeek - 1) }).toString();
+    if (!weekResourceHours.size || !tasks.some((t) => weekStartOfKey(t.date) === weekKey)) {
+      // entering a new week: reset per-resource counters
+      weekResourceHours.clear();
+    }
     // remaining weekly allowance, further capped per day
     let budget = Math.min(
       weeklyHours - (weeklyConsumed.get(weekKey) ?? 0),
@@ -105,7 +113,25 @@ export function schedule(
       const gapEnd = gap.end;
 
       while (pool.length > 0) {
-        const item = pool[0];
+        // pick the resource with the fewest hours this week (variety);
+        // if every unfinished resource is over the variety cap, fall back
+        // to pool order so a single-resource user still gets a full plan
+        let item = pool[0];
+        const anyUncapped = pool.some(
+          (p) => (weekResourceHours.get(p.id) ?? 0) < MAX_HOURS_PER_RESOURCE_PER_WEEK,
+        );
+        if (anyUncapped) {
+          let best: { id: string; remaining: number } | null = null;
+          let bestHours = Infinity;
+          for (const p of pool) {
+            const h = weekResourceHours.get(p.id) ?? 0;
+            if (h < MAX_HOURS_PER_RESOURCE_PER_WEEK && h < bestHours) {
+              best = p;
+              bestHours = h;
+            }
+          }
+          item = best ?? pool[0];
+        }
         if (item.remaining <= 0) {
           pool.shift();
           continue;
@@ -115,11 +141,20 @@ export function schedule(
         const freeMin = gapEndMin - cursorMin;
         if (freeMin < MIN_SESSION_MINUTES) break; // gap too short for a session
 
+        // variety: cap the take so this resource lands at most at 4h this
+        // week, unless no other unfinished resource is available
+        const othersUnfinished = pool.some((p) => p !== item && p.remaining > 0);
+        const weekUsed = weekResourceHours.get(item.id) ?? 0;
+        const varietyLimitH = othersUnfinished
+          ? Math.max(0, MAX_HOURS_PER_RESOURCE_PER_WEEK - weekUsed)
+          : Infinity;
+
         const takeH = Math.min(
           item.remaining,
           freeMin / 60,
           budget,
           MAX_SESSION_HOURS,
+          varietyLimitH,
         );
         if (takeH * 60 < MIN_SESSION_MINUTES) break; // session would be too short
         const takeMin = Math.round(takeH * 60);
@@ -135,6 +170,12 @@ export function schedule(
 
         item.remaining = Math.round((item.remaining - takeH) * 100) / 100;
         if (item.remaining <= 0) pool.shift();
+        else {
+          // rotate for variety: next session prefers a different resource
+          pool.shift();
+          pool.push(item);
+        }
+        weekResourceHours.set(item.id, (weekResourceHours.get(item.id) ?? 0) + takeH);
         cursor = end;
         budget -= takeH;
         if (budget * 60 < MIN_SESSION_MINUTES) break; // not enough left today for a session
@@ -147,6 +188,14 @@ export function schedule(
   }
 
   return tasks;
+}
+
+/** Monday-key for an ISO date string, matching the weekly consumption keys. */
+function weekStartOfKey(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const ms = Date.UTC(y, m - 1, d);
+  const dow = (new Date(ms).getUTCDay() + 6) % 7; // Mon=0
+  return new Date(ms - dow * 86400000).toISOString().slice(0, 10);
 }
 
 /**

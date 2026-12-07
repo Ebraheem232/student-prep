@@ -163,6 +163,53 @@ describe("schedule", () => {
     expect(total).toBeCloseTo(5, 2);
   });
 
+  it("rotates between resources: 3+ eligible resources give 2+ different ones in a week", () => {
+    // one long gap per day, generous weekly cap: variety must kick in
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "14:00",
+      end: "20:00",
+      minutes: 360,
+    }));
+    const tasks = schedule(
+      [
+        makeResource("a", "course", 6),
+        makeResource("b", "course", 6),
+        makeResource("c", "course", 6),
+      ],
+      gaps,
+      12,
+      MONDAY,
+      "Software Developer",
+    );
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const resources = new Set(week1.map((t) => t.resourceId));
+    expect(resources.size).toBeGreaterThanOrEqual(2);
+    // no single resource exceeds 4 effective hours in week 1
+    const perResource = new Map<string, number>();
+    for (const t of week1) {
+      perResource.set(t.resourceId, (perResource.get(t.resourceId) ?? 0) + t.effectiveHours);
+    }
+    for (const h of Array.from(perResource.values())) {
+      expect(h).toBeLessThanOrEqual(4.001);
+    }
+  });
+
+  it("a user with a single eligible resource still gets a full plan", () => {
+    const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "14:00",
+      end: "20:00",
+      minutes: 360,
+    }));
+    const tasks = schedule([makeResource("only", "course", 10)], gaps, 12, MONDAY, "Software Developer");
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13");
+    const total = week1.reduce((s, t) => s + t.effectiveHours, 0);
+    // one resource alone may exceed the 4h variety cap (no alternative exists)
+    expect(total).toBeCloseTo(10, 1); // the only resource has 10h total
+    expect(week1.every((t) => t.resourceId === "only")).toBe(true);
+  });
+
   it("overflows leftover resources to later days within the horizon", () => {
     // big gap only on Fridays
     const gaps: Gap[] = [
