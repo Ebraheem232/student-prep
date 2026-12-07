@@ -311,7 +311,7 @@ export default function Dashboard() {
             onClick={regenerate}
             disabled={busy !== null}
             title="Rebuild your 4-week plan from your current timetable and settings"
-            className="inline-flex h-11 items-center rounded-xl bg-accent-strong px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
+            className="inline-flex h-10 items-center rounded-xl bg-accent-strong px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
           >
             {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
           </button>
@@ -319,7 +319,7 @@ export default function Dashboard() {
             onClick={emailPlan}
             disabled={busy !== null}
             title="Send this plan to your email"
-            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
+            className="inline-flex h-10 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
           >
             {busy === "email" ? "Sending…" : "Email my plan"}
           </button>

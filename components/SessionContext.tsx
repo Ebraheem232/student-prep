@@ -47,9 +47,28 @@ function fetchMe(): Promise<SessionUser | null> {
   return inflight;
 }
 
+/** Subscribers re-render when a refresh lands. */
+const subscribers = new Set<(user: SessionUser | null) => void>();
+
+function notify(user: SessionUser | null) {
+  for (const fn of Array.from(subscribers)) fn(user);
+}
+
 /** Force a fresh /api/me on the next read (login/logout). */
 export function invalidateSession() {
   inflight = null;
+}
+
+/**
+ * Re-read /api/me NOW (after a successful sign-up or login) and push the
+ * fresh user to every mounted consumer, so the navbar updates without a
+ * full reload. Returns the fresh user.
+ */
+export async function refreshSession(): Promise<SessionUser | null> {
+  inflight = null;
+  const user = await fetchMe();
+  notify(user);
+  return user;
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -60,8 +79,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     fetchMe().then((user) => {
       if (!cancelled) setState({ user, loading: false });
     });
+    // refreshSession() (after login/signup) pushes the fresh user here
+    const onRefresh = (user: SessionUser | null) => {
+      if (!cancelled) setState({ user, loading: false });
+    };
+    subscribers.add(onRefresh);
     return () => {
       cancelled = true;
+      subscribers.delete(onRefresh);
     };
   }, []);
 

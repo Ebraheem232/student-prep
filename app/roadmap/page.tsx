@@ -126,7 +126,7 @@ export default function Roadmap() {
             <button
               onClick={toggleExpandAll}
               aria-pressed={expandAll}
-              className="inline-flex h-11 items-center rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
+              className="inline-flex h-10 items-center rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
             >
               {expandAll ? "Collapse all" : "Expand all"}
             </button>

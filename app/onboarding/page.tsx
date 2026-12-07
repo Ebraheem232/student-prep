@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { setUserName } from "@/lib/session";
+import { refreshSession } from "@/components/SessionContext";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
@@ -132,10 +133,11 @@ export default function Onboarding() {
       } catch {
         // localStorage unavailable
       }
-      // refresh so the middleware sees the fresh session cookie, then land
-      // on the timetable (avoids a cached logged-out redirect)
-      router.refresh();
-      router.replace("/timetable");
+      // re-read the session so the navbar/user updates WITHOUT a reload,
+      // then land on the timetable (full navigation so the middleware and
+      // page caches see the fresh cookie)
+      await refreshSession();
+      window.location.assign("/timetable");
     } catch {
       setError("Network error — is the server running?");
     } finally {

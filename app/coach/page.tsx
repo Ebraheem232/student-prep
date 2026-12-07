@@ -251,7 +251,16 @@ export default function Coach() {
               <p className="mt-2 line-clamp-2 text-[13px] text-muted">{aiScenario.situation}</p>
             </button>
           )}
-          {pool.map((s) => (
+          {pool.map((s, i) => {
+            // fill the grid: when the count isn't a multiple of the column
+            // count, the last card spans the remaining columns so there is
+            // no empty slot (sm = 2 cols, lg = 3 cols)
+            const totalCards = (aiScenario ? 1 : 0) + pool.length;
+            const isLast = i === pool.length - 1;
+            const spansSm = isLast && totalCards % 2 !== 0 && totalCards > 2;
+            const spansLg = isLast && totalCards % 3 !== 0 && totalCards > 3;
+            const spanClass = `${spansSm ? "sm:col-span-2" : ""} ${spansLg ? "lg:col-span-2" : ""}`;
+            return (
             <button
               key={s.id}
               onClick={() => {
@@ -259,7 +268,7 @@ export default function Coach() {
                 setResult(null);
               }}
               aria-pressed={scenarioId === s.id}
-              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
+              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${spanClass} ${
                 scenarioId === s.id
                   ? "border-accent bg-accent-soft dark:border-accent dark:bg-accent-soft"
                   : "border-line bg-card hover:border-accent dark:hover:border-accent-strong"
@@ -268,7 +277,8 @@ export default function Coach() {
               <span className="text-sm font-semibold text-ink">{s.title}</span>
               <p className="mt-2 line-clamp-2 text-[13px] text-muted">{s.situation}</p>
             </button>
-          ))}
+            );
+          })}
         </div>
       </section>
 

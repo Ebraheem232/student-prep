@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import LogoMark from "@/components/LogoMark";
 import { useSession, invalidateSession } from "@/components/SessionContext";
@@ -28,7 +28,6 @@ const TABS = [
 
 export default function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   // one shared /api/me call per page load (SessionContext); no fetch here
   const { user } = useSession();
   const [userName, setUserName] = useState<string | null>(null);
@@ -67,13 +66,13 @@ export default function Navbar() {
       // best effort: clear the local session regardless
     }
     clearSession();
-    // clear cached page data and the shared session, then land on /login
+    // clear cached page data and the shared session; full navigation so
+    // every page starts clean with a logged-out navbar
     invalidateCache();
     invalidateSession();
     setUserName(null);
     setMenuOpen(false);
-    router.refresh();
-    router.push("/login");
+    window.location.assign("/login");
   }
 
   const showTabs = !HIDE_TABS.includes(pathname);

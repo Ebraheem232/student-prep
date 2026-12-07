@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { setUserName } from "@/lib/session";
+import { refreshSession } from "@/components/SessionContext";
 
 const inputClass =
   "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
@@ -59,11 +60,12 @@ export default function Login() {
         // localStorage unavailable
       }
       // go to the dashboard if the user has tasks, else the timetable;
-      // refresh first so the middleware sees the fresh session cookie
+      // re-read the session first so the navbar updates without a reload,
+      // then navigate fully so middleware/page caches see the fresh cookie
       const tasksRes = await fetch("/api/tasks");
       const tasksData = await tasksRes.json().catch(() => ({}));
-      router.refresh();
-      router.replace(tasksData.tasks?.length > 0 ? "/dashboard" : "/timetable");
+      await refreshSession();
+      window.location.assign(tasksData.tasks?.length > 0 ? "/dashboard" : "/timetable");
     } catch {
       setError("Network error — is the server running?");
     } finally {
