@@ -34,7 +34,7 @@ export default function RootLayout({
       <body className={`${inter.className} min-h-dvh bg-background text-ink antialiased`}>
         <Navbar />
         {/* pb-20 keeps content clear of the fixed bottom tab bar on phones */}
-        <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6 md:pb-6">
+        <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-24 sm:px-6 md:pb-6 lg:max-w-6xl">
           {children}
         </main>
       </body>

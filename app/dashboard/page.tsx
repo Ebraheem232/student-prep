@@ -406,7 +406,9 @@ export default function Dashboard() {
           </Link>
         </div>
       ) : (
-        <>
+        <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+          {/* left column: today + next up */}
+          <div className="space-y-6">
           {/* 3. Today FIRST among content */}
           <section>
             <div className="mb-4 flex items-center justify-between">
@@ -607,7 +609,12 @@ export default function Dashboard() {
                 <p className="mt-2 text-[13px] text-muted">{spreadNote}</p>
               )}
             </section>
-          ) : (
+          ) : null}
+          </div>
+
+          {/* right column: readiness bar, upcoming, soft skills */}
+          <div className="space-y-6">
+          {doneHours === 0 && nextTask ? null : (
           <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
             <div className="flex items-baseline justify-between">
               <h2 className="text-base font-semibold text-ink">Career readiness</h2>
@@ -740,7 +747,8 @@ export default function Dashboard() {
               )}
             </section>
           )}
-        </>
+          </div>
+        </div>
       )}
 
     </div>

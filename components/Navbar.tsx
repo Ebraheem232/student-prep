@@ -78,7 +78,7 @@ export default function Navbar() {
     <>
       <nav className="sticky top-0 z-40 border-b border-line bg-background/80 backdrop-blur-md">
         <div
-          className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 sm:px-6"
+          className="mx-auto flex w-full max-w-3xl items-center gap-4 px-4 py-3 sm:px-6 lg:max-w-6xl"
           style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
         >
           <Link href="/" className="flex items-center gap-2 font-semibold text-ink">
