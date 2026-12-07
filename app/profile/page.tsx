@@ -54,6 +54,7 @@ export default function ProfilePage() {
   const [needsRegen, setNeedsRegen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   /** Delete the account; the DB cascades dependent rows. */
   async function deleteAccount() {
@@ -350,13 +351,37 @@ export default function ProfilePage() {
           </button>
         )}
 
-        {/* danger zone, bottom of the profile */}
-        <section className="mt-8 rounded-2xl border border-line bg-card p-5 dark:shadow-none">
-          <h2 className="text-base font-semibold text-ink">Danger zone</h2>
-          <p className="mt-1 text-sm text-muted">
-            Deleting your account removes your profile, timetable, plan and coach
-            history permanently.
-          </p>
+        {/* account settings, collapsed by default; holds the danger zone */}
+        <section className="mt-8 rounded-2xl border border-line bg-card dark:shadow-none">
+          <button
+            type="button"
+            onClick={() => setAccountOpen((o) => !o)}
+            aria-expanded={accountOpen}
+            aria-controls="account-settings"
+            className="flex w-full items-center gap-2 p-5 text-left"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className={`h-4 w-4 shrink-0 text-muted transition-transform duration-150 ${accountOpen ? "rotate-90" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="text-base font-semibold text-ink">Account settings</span>
+            <span className="ml-auto text-xs text-muted">
+              {accountOpen ? "Hide" : "Show"}
+            </span>
+          </button>
+          {accountOpen && (
+            <div id="account-settings" className="border-t border-line px-5 pb-5 pt-4">
+              <h3 className="text-sm font-semibold text-ink">Danger zone</h3>
+              <p className="mt-1 text-sm text-muted">
+                Deleting your account removes your profile, timetable, plan and coach
+                history permanently.
+              </p>
           {confirmDelete ? (
             <div className="mt-4 space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-800 dark:bg-rose-950">
               <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
@@ -386,6 +411,8 @@ export default function ProfilePage() {
             >
               Delete my account and data
             </button>
+          )}
+            </div>
           )}
         </section>
       </div>
