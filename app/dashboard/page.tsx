@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { clearSession, getUserName } from "@/lib/session";
+import { getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
 import { formatDay } from "@/lib/dateFormat";
