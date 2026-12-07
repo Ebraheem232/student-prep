@@ -51,6 +51,12 @@ function ScoreBadge({ score }: { score: number }) {
   );
 }
 
+interface AiScenario {
+  title: string;
+  situation: string;
+  signature: string;
+}
+
 export default function Coach() {
   const router = useRouter();
   const [role, setRole] = useState<string>("");
@@ -63,6 +69,9 @@ export default function Coach() {
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
   const [copied, setCopied] = useState(false);
+  // AI-generated scenario (client-held; scoring uses its signature)
+  const [aiScenario, setAiScenario] = useState<AiScenario | null>(null);
+  const [generating, setGenerating] = useState(false);
 
   // full bank for the user's target role, fetched once
   useEffect(() => {
@@ -108,15 +117,48 @@ export default function Coach() {
   }, [bank, shuffleSeed]);
 
   // pick the first scenario once the bank is ready, and keep a valid
-  // selection whenever the pool changes
+  // selection whenever the pool changes (the AI card keeps its selection)
   useEffect(() => {
-    setScenarioId((cur) => (cur && pool.some((s) => s.id === cur) ? cur : pool[0]?.id ?? ""));
+    setScenarioId((cur) =>
+      cur === AI_ID || (cur && pool.some((s) => s.id === cur)) ? cur : pool[0]?.id ?? "",
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pool]);
 
-  const scenario = bank.find((s) => s.id === scenarioId);
+  // selected scenario: bank card or the AI-generated one
+  const AI_ID = "__ai__";
+  const scenario: Scenario | null = aiScenario
+    ? { id: AI_ID, title: aiScenario.title, situation: aiScenario.situation }
+    : bank.find((s) => s.id === scenarioId) ?? null;
   const reply = replies[scenarioId] ?? "";
   const tooShort = reply.trim().length < 20;
   const tooLong = reply.length > 1500;
+
+  async function generateScenario() {
+    setError(null);
+    setRateLimited(false);
+    setGenerating(true);
+    try {
+      const res = await fetch("/api/coach/scenario", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 429) setRateLimited(true);
+        setError(data.error ?? `Request failed (${res.status})`);
+        return;
+      }
+      setAiScenario({
+        title: data.title,
+        situation: data.situation,
+        signature: data.signature,
+      });
+      setScenarioId(AI_ID);
+      setResult(null);
+    } catch {
+      setError("Network error — could not generate a scenario.");
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   async function submit() {
     setError(null);
@@ -125,10 +167,20 @@ export default function Coach() {
     setCopied(false);
     setLoading(true);
     try {
+      const isAi = aiScenario !== null && scenarioId === AI_ID;
       const res = await fetch("/api/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenarioId, reply }),
+        body: JSON.stringify(
+          isAi
+            ? {
+                title: aiScenario!.title,
+                situation: aiScenario!.situation,
+                signature: aiScenario!.signature,
+                reply,
+              }
+            : { scenarioId, reply },
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -175,20 +227,54 @@ export default function Coach() {
           <h2 className="text-base font-semibold text-ink">
             1 · Choose a scenario{role ? ` · ${role}` : ""}
           </h2>
-          <button
-            onClick={() => {
-              setShuffleSeed((n) => n + 1);
-              setResult(null);
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114-3M20 15a8 8 0 01-14 3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            New scenarios
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                setShuffleSeed((n) => n + 1);
+                setResult(null);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114-3M20 15a8 8 0 01-14 3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              New scenarios
+            </button>
+            <button
+              onClick={generateScenario}
+              disabled={generating || loading}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent px-3 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5L13 3z" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {generating ? "Generating…" : "✨ Generate a new scenario"}
+            </button>
+          </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
+          {aiScenario && (
+            <button
+              onClick={() => {
+                setScenarioId(AI_ID);
+                setResult(null);
+              }}
+              aria-pressed={scenarioId === AI_ID}
+              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
+                scenarioId === AI_ID
+                  ? "border-accent bg-accent-soft dark:border-accent dark:bg-accent-soft"
+                  : "border-accent/60 bg-card hover:border-accent dark:border-accent-strong/60 dark:hover:border-accent-strong"
+              }`}
+            >
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-ink">{aiScenario.title}</span>
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-strong dark:bg-accent-strong/20 dark:text-accent">
+                  AI-generated
+                </span>
+              </span>
+              <p className="mt-1 line-clamp-2 text-[13px] text-muted">{aiScenario.situation}</p>
+            </button>
+          )}
           {pool.map((s) => (
             <button
               key={s.id}

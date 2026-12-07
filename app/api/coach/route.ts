@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { chat, AiConfigError } from "@/lib/ai";
-import { getScenario } from "@/lib/scenarios";
+import { getScenario, Scenario } from "@/lib/scenarios";
+import { verifyScenarioSignature } from "@/lib/scenarioSignature";
 import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +60,7 @@ function parseCoachResult(raw: string): CoachResult {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { userId?: unknown; scenarioId?: unknown; reply?: unknown };
+  let body: { userId?: unknown; scenarioId?: unknown; reply?: unknown; title?: unknown; situation?: unknown; signature?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -75,12 +76,40 @@ export async function POST(req: NextRequest) {
   const session = await getSessionUser(req);
   if (!session) return unauthorized();
   const userId = session.id;
-  const scenario = getScenario(scenarioId);
-  if (!scenario) {
-    return NextResponse.json(
-      { error: "Unknown scenarioId" },
-      { status: 400, headers: NO_STORE },
-    );
+
+  // bank scenario OR signed AI-generated scenario; never trust raw text
+  let scenario: Scenario | null = null;
+  if (scenarioId !== "") {
+    scenario = getScenario(scenarioId) ?? null;
+    if (!scenario) {
+      return NextResponse.json(
+        { error: "Unknown scenarioId" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+  } else {
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const situation = typeof body.situation === "string" ? body.situation.trim() : "";
+    const signature = typeof body.signature === "string" ? body.signature : "";
+    if (title === "" || situation === "" || signature === "") {
+      return NextResponse.json(
+        { error: "Scenario is required (scenarioId or signed title/situation)" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    if (title.length > 60 || situation.length > 700) {
+      return NextResponse.json(
+        { error: "Scenario is invalid" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    if (!verifyScenarioSignature(title, situation, userId, signature)) {
+      return NextResponse.json(
+        { error: "Scenario signature is invalid" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    scenario = { id: `ai:${signature.slice(0, 12)}`, title, situation };
   }
   if (reply.length < 20 || reply.length > 1500) {
     return NextResponse.json(
