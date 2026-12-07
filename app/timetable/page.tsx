@@ -84,6 +84,7 @@ export default function Timetable() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   // import flow: pending parsed classes awaiting Replace/Add/Cancel
@@ -102,6 +103,7 @@ export default function Timetable() {
     label: string;
   } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formWarning, setFormWarning] = useState<string | null>(null);
   const paintValue = useRef<boolean | null>(null);
 
   useEffect(() => {
@@ -213,6 +215,12 @@ export default function Timetable() {
     if (overlaps) {
       setFormError("That time overlaps another class on this day.");
       return;
+    }
+    // outside study hours: allowed but flagged (gaps are computed 08:00-22:00)
+    if (endMin <= 8 * 60 || startMin >= 22 * 60) {
+      setFormWarning("This is outside study hours (08:00–22:00) and won't affect your plan.");
+    } else {
+      setFormWarning(null);
     }
     const next: Slot = {
       day: form.day,
@@ -351,6 +359,7 @@ export default function Timetable() {
             day: f.day,
             start: f.start_time.slice(0, 5),
             end: f.end_time.slice(0, 5),
+            label: (f as { label?: string }).label,
           })),
         ),
         "screenshot",
@@ -430,12 +439,16 @@ export default function Timetable() {
     if (pasteText.trim().length === 0) return;
     const entries = parseTimetableText(pasteText);
     if (entries.length === 0) {
-      setError('No class times found in that text. Day headers like "Mon, 7 Dec" must appear above the times.');
+      // inline error inside the dialog (M3), page state untouched
+      setPasteError(
+        "No classes found. Copy your timetable from APSpace (select all on the timetable page) and paste it here.",
+      );
       return;
     }
+    setPasteError(null);
     setError(null);
     beginImport(
-      sortedSlots(entries.map((e) => ({ day: e.day, start: e.start, end: e.end }))),
+      sortedSlots(entries.map((e) => ({ day: e.day, start: e.start, end: e.end, label: e.label }))),
       "pasted text",
     );
     setPasteOpen(false);
@@ -506,7 +519,10 @@ export default function Timetable() {
           {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
         </button>
         <button
-          onClick={() => setPasteOpen(true)}
+          onClick={() => {
+            setPasteError(null);
+            setPasteOpen(true);
+          }}
           disabled={parsing || loading}
           className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
         >
@@ -545,6 +561,11 @@ export default function Timetable() {
               placeholder={`Mon, 7 Dec\n08:30 AM (GMT+8) - 10:30 AM (GMT+8)\n11:00 AM (GMT+8) - 12:30 PM (GMT+8)\n\nTues, 8 Dec\n...`}
               className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             />
+            {pasteError && (
+              <p role="alert" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                {pasteError}
+              </p>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setPasteOpen(false)}
@@ -627,6 +648,11 @@ export default function Timetable() {
               {formError && (
                 <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
                   {formError}
+                </p>
+              )}
+              {formWarning && (
+                <p className="text-sm text-amber-600 dark:text-amber-400">
+                  {formWarning}
                 </p>
               )}
               <div className="flex justify-end gap-2">

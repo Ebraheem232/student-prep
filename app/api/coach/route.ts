@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
     if (countErr) throw countErr;
     if ((count ?? 0) >= 10) {
       return NextResponse.json(
-        { error: "Rate limit reached (10 attempts per hour). Try again later." },
+        { error: "Too many coach attempts — try again in an hour." },
         { status: 429, headers: NO_STORE },
       );
     }

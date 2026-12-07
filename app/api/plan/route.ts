@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { computeGaps } from "@/lib/gaps";
+import { checkIpHourly } from "@/lib/globalLimits";
 import { schedule, effectiveHours } from "@/lib/schedule";
 import { todayInKl } from "@/lib/timezone";
 import { Temporal } from "@js-temporal/polyfill";
@@ -60,6 +61,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "User not found" },
         { status: 404, headers: NO_STORE },
+      );
+    }
+
+    // plan generation limit: 10 per user per hour (M6)
+    if (!checkIpHourly("plan-user", userId, 10)) {
+      return NextResponse.json(
+        { error: "Too many plan generations — try again in an hour." },
+        { status: 429, headers: NO_STORE },
       );
     }
     const weeklyHours = user.weekly_hours as number;

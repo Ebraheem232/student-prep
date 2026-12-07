@@ -26,8 +26,12 @@ Rules:
 - Do NOT skip any entry, and list entries in the order shown in the image.
 - If you are genuinely unsure whether something is a class entry, omit it.
 
+Also transcribe a short label for each class: the course name or code ONLY
+(never a lecturer or student name, never a room), at most 40 characters, for
+example "PFDA Lecture" from "CT127-3-2-PFDA-L-6 / PROGRAMMING FOR DATA ANALYSIS".
+
 Respond ONLY with JSON in exactly this shape:
-{"entries":[{"day":"Mon","start":"08:30 AM","end":"10:30 AM"}]}`;
+{"entries":[{"day":"Mon","start":"08:30 AM","end":"10:30 AM","label":"PFDA Lecture"}]}`;
 
 // in-memory rate limiter: userId -> timestamps of recent parses.
 const parseTimes = new Map<string, number[]>();
@@ -76,26 +80,38 @@ interface TranscribedEntry {
   day: string;
   start: string;
   end: string;
+  label?: string;
 }
 
 interface NormalizedSlot {
   day: number;
   start_time: string;
   end_time: string;
+  label?: string;
+}
+
+/**
+ * Label safety: course-title-only (no names/rooms enforced by the prompt),
+ * max 40 chars, trimmed; undefined when empty.
+ */
+function sanitizeLabel(label: unknown): string | undefined {
+  if (typeof label !== "string") return undefined;
+  const t = label.trim().slice(0, 40);
+  return t.length > 0 ? t : undefined;
 }
 
 /** Two-step normalization: 12h->24h, day map, exact minutes, clamp, drop, merge. */
 function normalizeEntries(rawEntries: TranscribedEntry[]): {
   slots: NormalizedSlot[];
-  transcribed: { day: string; start: string; end: string }[];
+  transcribed: { day: string; start: string; end: string; label?: string }[];
   dropped: number;
 } {
-  const transcribed: { day: string; start: string; end: string }[] = [];
+  const transcribed: { day: string; start: string; end: string; label?: string }[] = [];
   const dayStart = toMinutes(DAY_START);
   const dayEnd = toMinutes(DAY_END);
   let dropped = 0;
 
-  const perDay: { day: number; startMin: number; endMin: number }[][] =
+  const perDay: { day: number; startMin: number; endMin: number; label?: string }[][] =
     Array.from({ length: 7 }, () => []);
 
   for (const e of rawEntries) {
@@ -108,7 +124,7 @@ function normalizeEntries(rawEntries: TranscribedEntry[]): {
       dropped++;
       continue;
     }
-    transcribed.push({ day: e.day, start: e.start, end: e.end });
+    transcribed.push({ day: e.day, start: e.start, end: e.end, label: sanitizeLabel(e.label) });
     // exact minutes, no rounding; clamp into the day window
     const cs = Math.max(dayStart, Math.min(dayEnd, startMin));
     const ce = Math.max(dayStart, Math.min(dayEnd, endMin));
@@ -116,19 +132,19 @@ function normalizeEntries(rawEntries: TranscribedEntry[]): {
       dropped++;
       continue;
     }
-    perDay[day].push({ day, startMin: cs, endMin: ce });
+    perDay[day].push({ day, startMin: cs, endMin: ce, label: sanitizeLabel(e.label) });
   }
 
   // merge overlapping and adjacent slots per day
   const slots: NormalizedSlot[] = [];
   for (let day = 0; day <= 6; day++) {
     const sorted = perDay[day].sort((a, b) => a.startMin - b.startMin);
-    let cur: { day: number; startMin: number; endMin: number } | null = null;
+    let cur: { day: number; startMin: number; endMin: number; label?: string } | null = null;
     for (const s of sorted) {
       if (cur && s.startMin <= cur.endMin) {
         cur.endMin = Math.max(cur.endMin, s.endMin);
       } else {
-        if (cur) slots.push({ day: cur.day, start_time: fromMinutes(cur.startMin), end_time: fromMinutes(cur.endMin) });
+        if (cur) slots.push({ day: cur.day, start_time: fromMinutes(cur.startMin), end_time: fromMinutes(cur.endMin), label: cur.label });
         cur = { ...s };
       }
     }
@@ -239,7 +255,7 @@ export async function POST(req: NextRequest) {
 
     if (!checkRateLimit(userId)) {
       return NextResponse.json(
-        { error: "Rate limit reached (5 timetable parses per hour)." },
+        { error: "Too many timetable reads — try again in an hour." },
         { status: 429, headers: NO_STORE },
       );
     }

@@ -71,8 +71,8 @@ CS101 Lecture  08:30 - 10:30
 CS102 Lab      13:15 - 15:45`;
     const entries = parseTimetableText(text);
     expect(entries).toEqual([
-      { day: 0, start: "08:30", end: "10:30" },
-      { day: 0, start: "13:15", end: "15:45" },
+      { day: 0, start: "08:30", end: "10:30", label: "CS101 Lecture" },
+      { day: 0, start: "13:15", end: "15:45", label: "CS102 Lab" },
     ]);
   });
 
@@ -85,8 +85,8 @@ Wednesday
 CS 14:00 - 16:00`;
     const entries = parseTimetableText(text);
     expect(entries).toEqual([
-      { day: 0, start: "09:00", end: "10:00" },
-      { day: 2, start: "14:00", end: "16:00" },
+      { day: 0, start: "09:00", end: "10:00", label: ", Lecturer: Dr. X" },
+      { day: 2, start: "14:00", end: "16:00", label: "CS" },
     ]);
   });
 
@@ -114,7 +114,7 @@ D 13:00 - 14:00`;
 Mon
 Class 10:00 - 11:00`;
     const entries = parseTimetableText(text);
-    expect(entries).toEqual([{ day: 0, start: "10:00", end: "11:00" }]);
+    expect(entries).toEqual([{ day: 0, start: "10:00", end: "11:00", label: "Class" }]);
   });
 
   it("drops invalid times (end <= start) and keeps valid ones", () => {
@@ -123,6 +123,6 @@ Bad 10:00 - 09:00
 Good 10:00 - 11:00
 AlsoBad 25:00 - 26:00`;
     const entries = parseTimetableText(text);
-    expect(entries).toEqual([{ day: 0, start: "10:00", end: "11:00" }]);
+    expect(entries).toEqual([{ day: 0, start: "10:00", end: "11:00", label: "Good" }]);
   });
 });

@@ -85,7 +85,8 @@ function ScoreBadge({ score }: { score: number }) {
 export default function Coach() {
   const router = useRouter();
   const [scenarioId, setScenarioId] = useState<string>(SCENARIOS[0].id);
-  const [reply, setReply] = useState("");
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const reply = replies[scenarioId] ?? "";
   const [result, setResult] = useState<Result | null>(null);
   const [history, setHistory] = useState<Attempt[]>([]);
   const [loading, setLoading] = useState(false);
@@ -229,7 +230,7 @@ export default function Coach() {
           <textarea
             id="reply"
             value={reply}
-            onChange={(e) => setReply(e.target.value)}
+            onChange={(e) => setReplies((r) => ({ ...r, [scenarioId]: e.target.value }))}
             rows={7}
             maxLength={1600}
             placeholder="Type your reply here…"

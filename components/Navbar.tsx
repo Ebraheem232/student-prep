@@ -35,6 +35,13 @@ export default function Navbar() {
     setMenuOpen(false);
   }, [pathname]);
 
+  // name changes on /profile refresh the greeting immediately (L2)
+  useEffect(() => {
+    const refresh = () => setUserName(getUserName());
+    window.addEventListener("student-prep:name-changed", refresh);
+    return () => window.removeEventListener("student-prep:name-changed", refresh);
+  }, []);
+
   function logout() {
     clearSession();
     router.push("/");

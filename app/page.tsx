@@ -57,7 +57,7 @@ export default function Home() {
                             : "h-5 rounded-md border border-emerald-200/60 bg-emerald-50/50 transition-colors duration-150 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
                       }
                     >
-                      {cell === "chip" ? "Learn SQL · 1h" : null}
+                      {cell === "chip" ? "Learn SQL · 2h" : null}
                     </div>
                   ))}
                 </div>

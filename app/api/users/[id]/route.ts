@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -82,6 +83,12 @@ export async function PATCH(
 
   if (typeof body.name === "string") {
     const name = body.name.trim();
+    if (name.length > NAME_MAX) {
+      return NextResponse.json(
+        { error: `Name must be at most ${NAME_MAX} characters` },
+        { status: 400, headers: NO_STORE },
+      );
+    }
     if (name.length < 2) {
       return NextResponse.json(
         { error: "Name must be at least 2 characters" },
@@ -90,8 +97,8 @@ export async function PATCH(
     }
     updates.name = name;
   }
-  if (typeof body.uni === "string") updates.uni = body.uni.trim();
-  if (typeof body.major === "string") updates.major = body.major.trim();
+  if (typeof body.uni === "string") updates.uni = body.uni.trim().slice(0, UNI_MAX);
+  if (typeof body.major === "string") updates.major = body.major.trim().slice(0, MAJOR_MAX);
   if (body.year !== undefined) {
     const year =
       typeof body.year === "number"
@@ -99,7 +106,7 @@ export async function PATCH(
         : typeof body.year === "string" && body.year !== ""
           ? Number(body.year)
           : NaN;
-    if (!Number.isInteger(year) || year < 1 || year > 8) {
+    if (!Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) {
       return NextResponse.json(
         { error: "Year must be an integer between 1 and 8" },
         { status: 400, headers: NO_STORE },

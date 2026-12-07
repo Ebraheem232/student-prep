@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getUserId, setUserId, setUserName } from "@/lib/session";
+import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
+
+const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
 
 const ROLES = [
   {
@@ -133,6 +136,7 @@ export default function Onboarding() {
               <input
                 id="name"
                 required
+                maxLength={NAME_MAX}
                 autoComplete="name"
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
@@ -153,6 +157,7 @@ export default function Onboarding() {
               <input
                 id="email"
                 type="email"
+                maxLength={EMAIL_MAX}
                 autoComplete="email"
                 required
                 value={form.email}
@@ -222,6 +227,7 @@ export default function Onboarding() {
               </label>
               <input
                 id="uni"
+                maxLength={UNI_MAX}
                 autoComplete="organization"
                 value={form.uni}
                 onChange={(e) => update("uni", e.target.value)}
@@ -245,7 +251,7 @@ export default function Onboarding() {
                 <option value="" disabled>
                   Select year
                 </option>
-                {[1, 2, 3, 4, 5, 6].map((y) => (
+                {YEARS.map((y) => (
                   <option key={y} value={y}>
                     Year {y}
                   </option>
@@ -262,6 +268,7 @@ export default function Onboarding() {
               </label>
               <input
                 id="major"
+                maxLength={MAJOR_MAX}
                 value={form.major}
                 onChange={(e) => update("major", e.target.value)}
                 className={inputClass}

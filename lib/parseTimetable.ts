@@ -33,6 +33,25 @@ export interface ParsedEntry {
   day: number; // 0 = Monday
   start: string; // "HH:MM" 24-hour
   end: string; // "HH:MM" 24-hour
+  label?: string; // short course title, when recognizable
+}
+
+/**
+ * Best-effort label from a class line: the text before the time range,
+ * reduced to course-title-ish tokens (codes and words), max 40 chars.
+ * Returns undefined when nothing recognizable remains.
+ */
+function labelFromLine(line: string, rangeStart: number): string | undefined {
+  const before = line.slice(0, rangeStart);
+  if (before.trim().length === 0) return undefined;
+  // strip room-like tokens (e.g. "Room B-12") and long digit runs
+  const cleaned = before
+    .replace(/room\s+[a-z0-9-]+/gi, " ")
+    .replace(/\d{4,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length < 2) return undefined;
+  return cleaned.slice(0, 40);
 }
 
 /** "08:30 AM" -> minutes since midnight; null if invalid. */
@@ -65,7 +84,7 @@ function fromMinutes(mins: number): string {
 export function parseTimetableText(text: string): ParsedEntry[] {
   const lines = text.split(/\r?\n/);
   let currentDay: number | null = null;
-  const raw: { day: number; startMin: number; endMin: number }[] = [];
+  const raw: { day: number; startMin: number; endMin: number; label?: string }[] = [];
 
   for (const line of lines) {
     const headerMatch = DAY_HEADER_RE.exec(line);
@@ -86,7 +105,12 @@ export function parseTimetableText(text: string): ParsedEntry[] {
       const startMin = toMinutes(Number(m[1]), Number(m[2]), m[3]);
       const endMin = toMinutes(Number(m[4]), Number(m[5]), m[6]);
       if (startMin !== null && endMin !== null && endMin > startMin) {
-        raw.push({ day: currentDay, startMin, endMin });
+        raw.push({
+          day: currentDay,
+          startMin,
+          endMin,
+          label: labelFromLine(line, m.index),
+        });
       }
       rest = rest.slice(m.index + m[0].length);
       consumed += m.index + m[0].length;
@@ -100,17 +124,17 @@ export function parseTimetableText(text: string): ParsedEntry[] {
     const daySlots = raw
       .filter((s) => s.day === day)
       .sort((a, b) => a.startMin - b.startMin);
-    let cur: { startMin: number; endMin: number } | null = null;
+    let cur: { startMin: number; endMin: number; label?: string } | null = null;
     for (const s of daySlots) {
       if (cur && s.startMin < cur.endMin) {
         // overlap: extend
         cur.endMin = Math.max(cur.endMin, s.endMin);
       } else {
-        if (cur) out.push({ day, start: fromMinutes(cur.startMin), end: fromMinutes(cur.endMin) });
-        cur = { startMin: s.startMin, endMin: s.endMin };
+        if (cur) out.push({ day, start: fromMinutes(cur.startMin), end: fromMinutes(cur.endMin), label: cur.label });
+        cur = { startMin: s.startMin, endMin: s.endMin, label: s.label };
       }
     }
-    if (cur) out.push({ day, start: fromMinutes(cur.startMin), end: fromMinutes(cur.endMin) });
+    if (cur) out.push({ day, start: fromMinutes(cur.startMin), end: fromMinutes(cur.endMin), label: cur.label });
   }
   return out;
 }

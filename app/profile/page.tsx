@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getUserId, setUserName } from "@/lib/session";
+import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
+
+const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
 
 const ROLES = [
   {
@@ -106,6 +109,7 @@ export default function ProfilePage() {
       }
       try {
         setUserName(form.name.trim().split(" ")[0]);
+        window.dispatchEvent(new Event("student-prep:name-changed"));
       } catch {
         // localStorage unavailable
       }
@@ -161,17 +165,6 @@ export default function ProfilePage() {
           can&apos;t be changed here.
         </p>
 
-        {error && (
-          <div role="alert" className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
-            {error}
-          </div>
-        )}
-        {saved && (
-          <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            Profile saved.
-          </div>
-        )}
-
         {form && (
           <form
             className="mt-6 space-y-6"
@@ -187,6 +180,7 @@ export default function ProfilePage() {
                 </label>
                 <input
                   id="p-name"
+                  maxLength={NAME_MAX}
                   required
                   minLength={2}
                   value={form.name}
@@ -215,6 +209,7 @@ export default function ProfilePage() {
                 </label>
                 <input
                   id="p-uni"
+                  maxLength={UNI_MAX}
                   value={form.uni}
                   onChange={(e) => update("uni", e.target.value)}
                   className={inputClass}
@@ -234,7 +229,7 @@ export default function ProfilePage() {
                   <option value="" disabled>
                     Select year
                   </option>
-                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                  {YEARS.map((y) => (
                     <option key={y} value={y}>
                       Year {y}
                     </option>
@@ -248,6 +243,7 @@ export default function ProfilePage() {
                 </label>
                 <input
                   id="p-major"
+                  maxLength={MAJOR_MAX}
                   value={form.major}
                   onChange={(e) => update("major", e.target.value)}
                   className={inputClass}
@@ -305,6 +301,16 @@ export default function ProfilePage() {
             >
               {saving ? "Saving…" : "Save profile"}
             </button>
+            {error && (
+              <p role="alert" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                {error}
+              </p>
+            )}
+            {saved && (
+              <p className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                Saved.
+              </p>
+            )}
           </form>
         )}
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { hashPassword, passwordError } from "@/lib/password";
 import { checkIpHourly } from "@/lib/globalLimits";
+import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -39,6 +40,10 @@ export async function POST(req: NextRequest) {
 
   const errors: string[] = [];
   if (name.length < 2) errors.push("Name must be at least 2 characters");
+  if (name.length > NAME_MAX) errors.push(`Name must be at most ${NAME_MAX} characters`);
+  if (email.length > EMAIL_MAX) errors.push(`Email must be at most ${EMAIL_MAX} characters`);
+  if (uni.length > UNI_MAX) errors.push(`University must be at most ${UNI_MAX} characters`);
+  if (major.length > MAJOR_MAX) errors.push(`Major must be at most ${MAJOR_MAX} characters`);
   if (!EMAIL_RE.test(email)) errors.push("Invalid email address");
   const year =
     typeof yearRaw === "number"
@@ -46,8 +51,8 @@ export async function POST(req: NextRequest) {
       : typeof yearRaw === "string" && yearRaw !== ""
         ? Number(yearRaw)
         : null;
-  if (year === null || !Number.isInteger(year) || year < 1 || year > 8) {
-    errors.push("Year must be an integer between 1 and 8");
+  if (year === null || !Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) {
+    errors.push(`Year must be an integer between ${YEAR_MIN} and ${YEAR_MAX}`);
   }
   if (!ALLOWED_ROLES.includes(targetRole as (typeof ALLOWED_ROLES)[number])) {
     errors.push("Target role must be one of the 4 supported roles");
