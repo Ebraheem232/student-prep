@@ -1,5 +1,6 @@
 export interface RoadmapTask {
   id: string;
+  resourceId: string;
   date: string; // ISO "YYYY-MM-DD"
   start: string; // "HH:MM"
   end: string; // "HH:MM"

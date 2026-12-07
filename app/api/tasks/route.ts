@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await getSupabase()
       .from("tasks")
       .select(
-        "id, scheduled_date, start_time, end_time, effective_hours, status, resources(title, url, type)",
+        "id, resource_id, scheduled_date, start_time, end_time, effective_hours, status, resources(title, url, type)",
       )
       .eq("user_id", userId)
       .gte("scheduled_date", today)
@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
       const res = Array.isArray(t.resources) ? t.resources[0] : t.resources;
       return {
         id: t.id,
+        resourceId: t.resource_id,
         date: t.scheduled_date,
         start: String(t.start_time).slice(0, 5),
         end: String(t.end_time).slice(0, 5),

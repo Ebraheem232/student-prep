@@ -3,7 +3,7 @@ import { groupByWeek, weekStartOf } from "@/lib/roadmap";
 import { RoadmapTask } from "@/lib/roadmap";
 
 function task(id: string, date: string, start: string, end: string, hours: number, status: "todo" | "done" = "todo"): RoadmapTask {
-  return { id, date, start, end, effective_hours: hours, status, title: `T ${id}`, url: "https://example.com", type: "course" };
+  return { id, resourceId: `res-${id}`, date, start, end, effective_hours: hours, status, title: `T ${id}`, url: "https://example.com", type: "course" };
 }
 
 describe("weekStartOf", () => {
