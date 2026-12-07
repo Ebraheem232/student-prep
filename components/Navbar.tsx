@@ -69,7 +69,12 @@ export default function Navbar() {
       // best effort: clear the local session regardless
     }
     clearSession();
-    router.push("/");
+    // header reflects logout immediately; refresh re-renders server
+    // components and re-checks /api/me, then land on /login
+    setUserName(null);
+    setMenuOpen(false);
+    router.refresh();
+    router.push("/login");
   }
 
   const showTabs = !HIDE_TABS.includes(pathname);

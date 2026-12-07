@@ -66,8 +66,8 @@ export default function Onboarding() {
     setForm((f) => ({ ...f, [field]: value }));
   }
 
-  function fieldError(field: keyof typeof form): string | null {
-    if (!touched[field]) return null;
+  /** pure check, independent of the touched state */
+  function validateField(field: keyof typeof form): string | null {
     if (field === "name" && form.name.trim().length < 2) return "Please enter your name";
     if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return "That doesn't look like an email";
@@ -83,10 +83,19 @@ export default function Onboarding() {
     return null;
   }
 
+  function fieldError(field: keyof typeof form): string | null {
+    if (!touched[field]) return null;
+    return validateField(field);
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    // validate in the browser: surface every field error, no API call
+    // validate in the browser: surface every field error, no API call.
+    // validateField is pure (no stale-state trap): compute BEFORE marking
+    // touched, then mark all touched to reveal the per-field messages.
+    const fields = ["name", "email", "password", "confirm", "year", "target_role", "weekly_hours"] as const;
+    const hasError = fields.some((f) => validateField(f) !== null);
     setTouched({
       name: true,
       email: true,
@@ -96,10 +105,7 @@ export default function Onboarding() {
       target_role: true,
       weekly_hours: true,
     });
-    const hasError = (
-      ["name", "email", "password", "confirm", "year", "target_role", "weekly_hours"] as const
-    ).some((f) => fieldError(f) !== null);
-    if (hasError || form.password !== form.confirm) return;
+    if (hasError) return;
     setLoading(true);
     try {
       const res = await fetch("/api/users", {
