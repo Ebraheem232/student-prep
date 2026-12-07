@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LogoMark from "@/components/LogoMark";
+import { useSession, invalidateSession } from "@/components/SessionContext";
 import { clearSession, getUserName } from "@/lib/session";
+import { invalidateCache } from "@/lib/useCached";
 
 const LINKS = [
   { href: "/dashboard", label: "Plan" },
@@ -27,33 +29,29 @@ const TABS = [
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  // one shared /api/me call per page load (SessionContext); no fetch here
+  const { user } = useSession();
   const [userName, setUserName] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // N1: localStorage shows the name instantly, but /api/me DECIDES the
-  // logged-in state (401 -> logged out, clear the stale name)
+  // N1: localStorage shows the name instantly, the session decides the
+  // logged-in state; close the menu on navigation
   useEffect(() => {
-    setUserName(getUserName());
     setMenuOpen(false);
-    fetch("/api/me")
-      .then(async (res) => {
-        if (res.status === 401) {
-          setUserName(null);
-          try {
-            window.localStorage.removeItem("student-prep:userName");
-          } catch {
-            // localStorage unavailable
-          }
-          return;
-        }
-        if (!res.ok) return;
-        const data = await res.json();
-        setUserName(data.name?.split(" ")[0] ?? null);
-      })
-      .catch(() => {
-        // network error: keep the local hint until the next load
-      });
   }, [pathname]);
+
+  useEffect(() => {
+    // local hint first, then the authoritative session name
+    const local = getUserName();
+    setUserName(user?.name?.split(" ")[0] ?? local ?? null);
+    if (user === null) {
+      try {
+        window.localStorage.removeItem("student-prep:userName");
+      } catch {
+        // localStorage unavailable
+      }
+    }
+  }, [user, pathname]);
 
   // name changes on /profile refresh the greeting immediately (L2)
   useEffect(() => {
@@ -69,8 +67,9 @@ export default function Navbar() {
       // best effort: clear the local session regardless
     }
     clearSession();
-    // header reflects logout immediately; refresh re-renders server
-    // components and re-checks /api/me, then land on /login
+    // clear cached page data and the shared session, then land on /login
+    invalidateCache();
+    invalidateSession();
     setUserName(null);
     setMenuOpen(false);
     router.refresh();

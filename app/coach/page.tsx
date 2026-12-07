@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import PageShell from "@/components/PageShell";
+import { useSession } from "@/components/SessionContext";
+import { useCached, invalidateCache } from "@/lib/useCached";
 import { Scenario, scenariosForRole, SCENARIOS } from "@/lib/scenarios";
 
 const POOL_SIZE = 5;
@@ -58,13 +60,18 @@ interface AiScenario {
 }
 
 export default function Coach() {
-  const router = useRouter();
-  const [role, setRole] = useState<string>("");
+  // shared session + cached profile/history (parallel, no duplicates)
+  const { user } = useSession();
+  const profileUrl = user?.userId ? `/api/users/${encodeURIComponent(user.userId)}` : "";
+  const { data: profile } = useCached<{ target_role?: string }>("profile", profileUrl);
+  const { data: historyData } = useCached<{ attempts: Attempt[] }>("coach-history", "/api/coach/history");
+  const role = typeof profile?.target_role === "string" ? profile.target_role : "";
+  const history = historyData?.attempts ?? [];
+
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [scenarioId, setScenarioId] = useState<string>("");
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [result, setResult] = useState<Result | null>(null);
-  const [history, setHistory] = useState<Attempt[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
@@ -72,32 +79,6 @@ export default function Coach() {
   // AI-generated scenario (client-held; scoring uses its signature)
   const [aiScenario, setAiScenario] = useState<AiScenario | null>(null);
   const [generating, setGenerating] = useState(false);
-
-  // full bank for the user's target role, fetched once
-  useEffect(() => {
-    fetch("/api/me")
-      .then(async (meRes) => {
-        if (!meRes.ok) return null;
-        const me = await meRes.json();
-        if (!me?.userId) return null;
-        const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
-          r.ok ? r.json() : null,
-        );
-        setRole(typeof prof?.target_role === "string" ? prof.target_role : "");
-      })
-      .catch(() => {
-        // fall back to the general bank below
-      });
-    fetch("/api/coach/history")
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        setHistory(data.attempts ?? []);
-      })
-      .catch(() => {
-        // history is non-critical; leave empty
-      });
-  }, [router]);
 
   // bank for the user's role (or the full bank when the role has no
   // scenarios / profile failed to load); re-shuffles via shuffleSeed
@@ -189,8 +170,9 @@ export default function Coach() {
         return;
       }
       setResult(data);
-      const h = await fetch("/api/coach/history").then((r) => r.json());
-      if (h.attempts) setHistory(h.attempts);
+      // fresh history via the shared cache (also refreshes the dashboard)
+      invalidateCache("coach-history");
+      invalidateCache("progress");
     } catch {
       setError("Network error — is the server running?");
     } finally {
@@ -210,20 +192,13 @@ export default function Coach() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          AI Soft-Skill Coach
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          Pick a scenario, write your reply, get an honest score and a
-          professional rewrite.
-        </p>
-      </div>
-
-      {/* scenario picker */}
+    <PageShell
+      title="AI Soft-Skill Coach"
+      subtitle="Pick a scenario, write your reply, get an honest score and a professional rewrite."
+    >
+      {/* scenario picker: buttons in the section heading row, even grid */}
       <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">
             1 · Choose a scenario{role ? ` · ${role}` : ""}
           </h2>
@@ -243,7 +218,7 @@ export default function Coach() {
             <button
               onClick={generateScenario}
               disabled={generating || loading}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent px-3 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5L13 3z" strokeLinecap="round" strokeLinejoin="round" />
@@ -252,7 +227,8 @@ export default function Coach() {
             </button>
           </div>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        {/* even grid: 3 columns on desktop, 1 on mobile, no empty gaps */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {aiScenario && (
             <button
               onClick={() => {
@@ -272,7 +248,7 @@ export default function Coach() {
                   AI-generated
                 </span>
               </span>
-              <p className="mt-1 line-clamp-2 text-[13px] text-muted">{aiScenario.situation}</p>
+              <p className="mt-2 line-clamp-2 text-[13px] text-muted">{aiScenario.situation}</p>
             </button>
           )}
           {pool.map((s) => (
@@ -290,7 +266,7 @@ export default function Coach() {
               }`}
             >
               <span className="text-sm font-semibold text-ink">{s.title}</span>
-              <p className="mt-1 line-clamp-2 text-[13px] text-muted">{s.situation}</p>
+              <p className="mt-2 line-clamp-2 text-[13px] text-muted">{s.situation}</p>
             </button>
           ))}
         </div>
@@ -435,6 +411,6 @@ export default function Coach() {
           </ul>
         </section>
       )}
-    </div>
+    </PageShell>
   );
 }

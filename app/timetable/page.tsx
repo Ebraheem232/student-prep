@@ -449,28 +449,14 @@ export default function Timetable() {
   const slotCount = slots.length;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="w-full">
+      {/* title row: title left, view toggle right */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Your weekly timetable</h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-2 text-sm text-muted">
             Mark your classes and commitments — everything else is study time.
           </p>
-        </div>
-        {/* legend */}
-        <div className="flex items-center gap-4 text-xs font-medium" aria-label="Grid legend">
-          <span className="flex items-center gap-1.5 text-muted">
-            <span className="h-3 w-3 rounded-sm border border-slate-400 bg-slate-500/40 dark:border-slate-500 dark:bg-slate-500/30" aria-hidden="true" />
-            Class
-          </span>
-          <span className="flex items-center gap-1.5 text-muted">
-            <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-500/15" aria-hidden="true" />
-            Free
-          </span>
-          <span className="flex items-center gap-1.5 text-muted">
-            <span className="h-3 w-3 rounded-sm border border-accent bg-accent-soft dark:border-accent dark:bg-accent/25" aria-hidden="true" />
-            Study
-          </span>
         </div>
         {/* view tabs */}
         <div
@@ -497,13 +483,13 @@ export default function Timetable() {
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+        <div role="alert" className="mb-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
           {error}
         </div>
       )}
 
       {parseNote && (
-        <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <div className="mb-6 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {parseNote}
         </div>
       )}
@@ -516,25 +502,28 @@ export default function Timetable() {
         onChange={onUpload}
         aria-label="Upload timetable screenshot"
       />
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          onClick={() => fileInput.current?.click()}
-          disabled={parsing || loading}
-          className="inline-flex h-11 items-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
-        >
-          {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
-        </button>
-        <button
-          onClick={() => {
-            setPasteError(null);
-            setPasteOpen(true);
-          }}
-          disabled={parsing || loading}
-          className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
-        >
-          Paste timetable text
-        </button>
-        <p className="max-w-md text-[13px] text-muted">
+      {/* import buttons row, privacy note under them */}
+      <div className="mb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => fileInput.current?.click()}
+            disabled={parsing || loading}
+            className="inline-flex h-11 items-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
+          >
+            {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
+          </button>
+          <button
+            onClick={() => {
+              setPasteError(null);
+              setPasteOpen(true);
+            }}
+            disabled={parsing || loading}
+            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
+          >
+            Paste timetable text
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-muted">
           Crop out your name and student ID first. Your image is sent to the AI
           to read the classes, is not stored, and is deleted right after. Pasted
           text is parsed on your device and never sent anywhere.
@@ -838,8 +827,24 @@ export default function Timetable() {
           })}
         </div>
       ) : (
+        <div>
+        {/* legend directly above the grid, left-aligned */}
+        <div className="mb-2 flex items-center gap-4 text-xs font-medium" aria-label="Grid legend">
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-slate-400 bg-slate-500/40 dark:border-slate-500 dark:bg-slate-500/30" aria-hidden="true" />
+            Class
+          </span>
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-500/15" aria-hidden="true" />
+            Free
+          </span>
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-accent bg-accent-soft dark:border-accent dark:bg-accent/25" aria-hidden="true" />
+            Study
+          </span>
+        </div>
         <div
-          className="mt-6 max-h-[70vh] overflow-auto rounded-2xl border border-line bg-card shadow-sm dark:shadow-none"
+          className="max-h-[70vh] overflow-auto rounded-2xl border border-line bg-card shadow-sm dark:shadow-none"
           style={{ touchAction: "pan-x pan-y" }}
           onPointerUp={cellUp}
           onPointerLeave={cellUp}
@@ -921,6 +926,7 @@ export default function Timetable() {
               );
             })}
           </div>
+        </div>
         </div>
       )}
 

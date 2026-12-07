@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { clearSession, setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 import { STATES } from "@/lib/holidays";
+import PageShell from "@/components/PageShell";
+import { useSession } from "@/components/SessionContext";
+import { useCached, invalidateCache } from "@/lib/useCached";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
 
@@ -81,38 +84,49 @@ export default function ProfilePage() {
     }
   }
 
+  // shared session (one /api/me) + cached profile
+  const { user, loading: sessionLoading } = useSession();
+  const profileUrl = user?.userId ? `/api/users/${encodeURIComponent(user.userId)}` : "";
+  const { data: profile, loading: profileLoading } = useCached<Record<string, unknown>>(
+    "profile",
+    profileUrl,
+  );
+
   useEffect(() => {
-    fetch("/api/me")
-      .then(async (res) => {
-        if (res.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        const me = await res.json();
-        setUserId(me.userId);
-        const full = await fetch(`/api/users/${encodeURIComponent(me.userId)}`);
-        if (!full.ok) throw new Error("Could not load your profile.");
-        const data = await full.json();
-        const loaded: ProfileData = {
-          name: data.name ?? "",
-          email: data.email ?? "",
-          uni: data.uni ?? "",
-          year: data.year ? String(data.year) : "",
-          major: data.major ?? "",
-          target_role: data.target_role ?? "",
-          weekly_hours: data.weekly_hours ? String(data.weekly_hours) : "",
-          include_weekends: data.include_weekends === true,
-          state: typeof data.state === "string" ? data.state : "",
-        };
-        if (typeof data.content_hours === "number" && data.content_hours > 0) {
-          setContentHours(data.content_hours);
-        }
-        setForm(loaded);
-        setOriginal(loaded);
-      })
-      .catch(() => setError("Could not load your profile."))
-      .finally(() => setLoading(false));
-  }, [router]);
+    // only redirect once the session has LOADED and is truly empty;
+    // during loading user is null but the user may be logged in
+    if (!sessionLoading && user === null) {
+      router.replace("/login");
+      return;
+    }
+    if (user?.userId) setUserId(user.userId);
+  }, [user, sessionLoading, router]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const data = profile as {
+      name?: string; email?: string; uni?: string; year?: number; major?: string;
+      target_role?: string; weekly_hours?: number;
+      include_weekends?: boolean; state?: string; content_hours?: number;
+    };
+    const loaded: ProfileData = {
+      name: data.name ?? "",
+      email: data.email ?? "",
+      uni: data.uni ?? "",
+      year: data.year ? String(data.year) : "",
+      major: data.major ?? "",
+      target_role: data.target_role ?? "",
+      weekly_hours: data.weekly_hours ? String(data.weekly_hours) : "",
+      include_weekends: data.include_weekends === true,
+      state: typeof data.state === "string" ? data.state : "",
+    };
+    if (typeof data.content_hours === "number" && data.content_hours > 0) {
+      setContentHours(data.content_hours);
+    }
+    setForm(loaded);
+    setOriginal(loaded);
+    setLoading(false);
+  }, [profile]);
 
   // recompute the content-hours hint whenever the (possibly unsaved) role
   // changes, so the hint previews the new track before AND after saving
@@ -150,16 +164,11 @@ export default function ProfilePage() {
   }
 
   async function save() {
-    if (!form) return;
-    const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
-    if (!me?.userId) {
-      router.replace("/login");
-      return;
-    }
+    if (!form || !userId) return;
     setError(null);
     setSaving(true);
     try {
-      const res = await fetch(`/api/users/${encodeURIComponent(me.userId)}`, {
+      const res = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -193,6 +202,8 @@ export default function ProfilePage() {
           original.state !== form.state);
       const nextOriginal = { ...form };
       setOriginal(nextOriginal);
+      // profile changed -> refresh the cached profile everywhere
+      invalidateCache("profile");
       if (!planChanged) {
         setSaved(true);
         return;
@@ -204,6 +215,9 @@ export default function ProfilePage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({}),
         });
+        // the plan (tasks) changed either way: refresh the cache
+        invalidateCache("tasks");
+        invalidateCache("progress");
         if (planRes.ok) {
           setSaved(true);
           setSavedMessage("Saved — your plan was updated.");
@@ -226,18 +240,22 @@ export default function ProfilePage() {
     }
   }
 
-  if (loading) {
-    return <p className="text-sm text-muted">Loading your profile…</p>;
+  if (loading || (profileLoading && !form)) {
+    return (
+      <PageShell title="Your profile" narrow>
+        <div className="h-96 animate-pulse rounded-2xl border border-line bg-card" />
+      </PageShell>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-xl py-4">
-      <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Your profile</h1>
-        <p className="mt-2 text-sm text-muted">
-          Your email is your account identity and where your plan is sent — it
-          can&apos;t be changed here.
-        </p>
+    <PageShell
+      title="Your profile"
+      subtitle="Your email is your account identity and where your plan is sent — it can't be changed here."
+      narrow
+    >
+      <div>
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
 
         {form && (
           <form
@@ -513,6 +531,7 @@ export default function ProfilePage() {
           )}
         </section>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

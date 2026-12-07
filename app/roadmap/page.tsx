@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { groupByWeek, RoadmapTask } from "@/lib/roadmap";
 import { computePartLabels } from "@/lib/partLabels";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
+import PageShell from "@/components/PageShell";
+import { useSession } from "@/components/SessionContext";
+import { useCached } from "@/lib/useCached";
 import { formatDay, formatWeekRange } from "@/lib/dateFormat";
 import { formatDuration } from "@/lib/duration";
 import { isHoliday } from "@/lib/holidays";
@@ -60,76 +62,25 @@ function countForScope(tasks: { date: string; status: string }[], scope: "week" 
 }
 
 export default function Roadmap() {
-  const router = useRouter();
-  const [tasks, setTasks] = useState<RoadmapTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // cached /api/tasks (shared with the dashboard) + one shared /api/me
+  const { data: tasksData, loading } = useCached<{ tasks: RoadmapTask[]; plan_note: string | null }>(
+    "tasks",
+    "/api/tasks",
+  );
+  const tasks = tasksData?.tasks ?? [];
+  const spreadNote = tasksData?.plan_note ?? null;
+  const { user } = useSession();
+  const profileUrl = user?.userId ? `/api/users/${encodeURIComponent(user.userId)}` : "";
+  const { data: profile } = useCached<{ state?: string }>("profile", profileUrl);
+  const userState = typeof profile?.state === "string" ? profile.state : "";
+
+  const [error] = useState<string | null>(null);
   const [openWeek, setOpenWeek] = useState<string | null>(null);
   const [downloadNote, setDownloadNote] = useState<string | null>(null);
   // "all" opens every week; otherwise openWeek controls a single week
   const [expandAll, setExpandAll] = useState(false);
 
   const today = useMemo(() => klToday(), []);
-
-  const [spreadNote, setSpreadNote] = useState<string | null>(null);
-  // user's state, for public-holiday tags on day headers
-  const [userState, setUserState] = useState<string>("");
-
-  useEffect(() => {
-    // state for the public-holiday tags (the plan note itself comes from
-    // /api/tasks, same as the plan API computed)
-    (async () => {
-      try {
-        const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
-        if (!me?.userId) return;
-        const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
-          r.ok ? r.json() : null,
-        );
-        if (typeof prof?.state === "string") setUserState(prof.state);
-      } catch {
-        // state is non-critical
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/tasks")
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
-        // the SAME note the plan API computed — never recomputed here
-        setSpreadNote(typeof data.plan_note === "string" ? data.plan_note : null);
-        setTasks(
-          (data.tasks ?? []).map(
-            (t: {
-              id: string;
-              resourceId: string;
-              date: string;
-              start: string;
-              end: string;
-              effective_hours: number;
-              status: "todo" | "done";
-              title: string;
-              url: string;
-              type: string;
-            }) => ({
-              id: t.id,
-              resourceId: t.resourceId,
-              date: t.date,
-              start: t.start,
-              end: t.end,
-              effective_hours: t.effective_hours,
-              status: t.status,
-              title: t.title,
-              url: t.url,
-              type: t.type,
-            }),
-          ),
-        );
-      })
-      .catch(() => setError("Could not load your plan."))
-      .finally(() => setLoading(false));
-  }, [router]);
 
   const weeks = useMemo(() => groupByWeek(tasks), [tasks]);
   const partLabels = useMemo(
@@ -149,60 +100,67 @@ export default function Roadmap() {
   }
 
   if (loading) {
-    return <p className="text-sm text-muted">Loading your roadmap…</p>;
+    return (
+      <PageShell title="4-week roadmap" subtitle="All times are Malaysia time (Asia/Kuala_Lumpur).">
+        <div className="space-y-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-2xl border border-line bg-card" />
+          ))}
+        </div>
+      </PageShell>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">4-week roadmap</h1>
-          <p className="mt-1 text-sm text-muted">
-            All times are Malaysia time (Asia/Kuala_Lumpur). Your plan for the
-            next 4 weeks — tap a week to expand it.
-          </p>
-        </div>
-        <CalendarButton
-          disabled={tasks.filter((t) => t.status === "todo").length === 0}
-          onDownload={(scope) => {
-            downloadIcs(tasks, scope);
-            const count = countForScope(tasks, scope, today);
-            setDownloadNote(
-              `Downloaded ${count} event${count === 1 ? "" : "s"} for ${
-                scope === "week" ? "this week" : "all 4 weeks"
-              }.`,
-            );
-          }}
-        />
-      </div>
-
+    <PageShell
+      title="4-week roadmap"
+      subtitle={
+        <>
+          All times are Malaysia time (Asia/Kuala_Lumpur). Your plan for the
+          next 4 weeks — tap a week to expand it.
+        </>
+      }
+      actions={
+        <>
+          {tasks.length > 0 && (
+            <button
+              onClick={toggleExpandAll}
+              aria-pressed={expandAll}
+              className="inline-flex h-11 items-center rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
+            >
+              {expandAll ? "Collapse all" : "Expand all"}
+            </button>
+          )}
+          <CalendarButton
+            disabled={tasks.filter((t) => t.status === "todo").length === 0}
+            onDownload={(scope) => {
+              downloadIcs(tasks, scope);
+              const count = countForScope(tasks, scope, today);
+              setDownloadNote(
+                `Downloaded ${count} event${count === 1 ? "" : "s"} for ${
+                  scope === "week" ? "this week" : "all 4 weeks"
+                }.`,
+              );
+            }}
+          />
+        </>
+      }
+    >
       {spreadNote && (
-        <p className="rounded-xl border border-line bg-card px-4 py-3 text-[13px] text-muted">
+        <p className="mb-6 rounded-xl border border-line bg-card px-4 py-3 text-[13px] text-muted">
           {spreadNote}
         </p>
       )}
 
       {downloadNote && (
-        <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <p className="mb-6 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
           {downloadNote}
         </p>
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+        <div role="alert" className="mb-6 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
           {error}
-        </div>
-      )}
-
-      {tasks.length > 0 && (
-        <div className="flex items-center justify-end">
-          <button
-            onClick={toggleExpandAll}
-            aria-pressed={expandAll}
-            className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:text-accent"
-          >
-            {expandAll ? "Collapse all" : "Expand all"}
-          </button>
         </div>
       )}
 
@@ -375,6 +333,6 @@ export default function Roadmap() {
           })}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }
