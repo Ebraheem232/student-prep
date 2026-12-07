@@ -1,40 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Scenario, scenariosForRole, SCENARIOS } from "@/lib/scenarios";
 
-const SCENARIOS = [
-  {
-    id: "late-deliverable",
-    title: "Late deliverable email",
-    situation:
-      "You promised your internship manager a report by Friday. It's Thursday evening and you realise you'll miss the deadline by two days. Write the message you'd send them now.",
-  },
-  {
-    id: "decline-extra-work",
-    title: "Politely declining extra work",
-    situation:
-      "A teammate asks you to take on another task this week, but you're already at capacity with your own deadlines. Write your reply declining the request while keeping the relationship positive.",
-  },
-  {
-    id: "ask-for-feedback",
-    title: "Asking for feedback",
-    situation:
-      "You just finished your first two weeks at a part-time job. Write a short message to your supervisor asking for feedback on your performance so far.",
-  },
-  {
-    id: "teammate-disagreement",
-    title: "Disagreement with a teammate",
-    situation:
-      "Your project teammate wants to build the feature one way; you believe another approach is better and have reasons. Write the message you'd send to work through the disagreement.",
-  },
-  {
-    id: "tell-me-about-yourself",
-    title: "Tell me about yourself",
-    situation:
-      "An interviewer opens with: 'Tell me about yourself.' You're a second-year student with one internship and some coursework projects. Write your answer (60-120 words).",
-  },
-];
+const POOL_SIZE = 5;
 
 interface Result {
   score: number;
@@ -83,9 +53,10 @@ function ScoreBadge({ score }: { score: number }) {
 
 export default function Coach() {
   const router = useRouter();
-  const [scenarioId, setScenarioId] = useState<string>(SCENARIOS[0].id);
+  const [role, setRole] = useState<string>("");
+  const [shuffleSeed, setShuffleSeed] = useState(0);
+  const [scenarioId, setScenarioId] = useState<string>("");
   const [replies, setReplies] = useState<Record<string, string>>({});
-  const reply = replies[scenarioId] ?? "";
   const [result, setResult] = useState<Result | null>(null);
   const [history, setHistory] = useState<Attempt[]>([]);
   const [loading, setLoading] = useState(false);
@@ -93,11 +64,21 @@ export default function Coach() {
   const [rateLimited, setRateLimited] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const scenario = SCENARIOS.find((s) => s.id === scenarioId)!;
-  const tooShort = reply.trim().length < 20;
-  const tooLong = reply.length > 1500;
-
+  // full bank for the user's target role, fetched once
   useEffect(() => {
+    fetch("/api/me")
+      .then(async (meRes) => {
+        if (!meRes.ok) return null;
+        const me = await meRes.json();
+        if (!me?.userId) return null;
+        const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
+          r.ok ? r.json() : null,
+        );
+        setRole(typeof prof?.target_role === "string" ? prof.target_role : "");
+      })
+      .catch(() => {
+        // fall back to the general bank below
+      });
     fetch("/api/coach/history")
       .then(async (res) => {
         const data = await res.json();
@@ -108,6 +89,34 @@ export default function Coach() {
         // history is non-critical; leave empty
       });
   }, [router]);
+
+  // bank for the user's role (or the full bank when the role has no
+  // scenarios / profile failed to load); re-shuffles via shuffleSeed
+  const bank = useMemo<Scenario[]>(() => {
+    const forRole = scenariosForRole(role);
+    return forRole.length >= POOL_SIZE ? forRole : SCENARIOS;
+  }, [role]);
+
+  const pool = useMemo<Scenario[]>(() => {
+    const shuffled = [...bank];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, POOL_SIZE);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bank, shuffleSeed]);
+
+  // pick the first scenario once the bank is ready, and keep a valid
+  // selection whenever the pool changes
+  useEffect(() => {
+    setScenarioId((cur) => (cur && pool.some((s) => s.id === cur) ? cur : pool[0]?.id ?? ""));
+  }, [pool]);
+
+  const scenario = bank.find((s) => s.id === scenarioId);
+  const reply = replies[scenarioId] ?? "";
+  const tooShort = reply.trim().length < 20;
+  const tooLong = reply.length > 1500;
 
   async function submit() {
     setError(null);
@@ -162,9 +171,25 @@ export default function Coach() {
 
       {/* scenario picker */}
       <section>
-        <h2 className="mb-3 text-base font-semibold text-ink">1 · Choose a scenario</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-ink">
+            1 · Choose a scenario{role ? ` · ${role}` : ""}
+          </h2>
+          <button
+            onClick={() => {
+              setShuffleSeed((n) => n + 1);
+              setResult(null);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-sm font-medium text-muted transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114-3M20 15a8 8 0 01-14 3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            New scenarios
+          </button>
+        </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {SCENARIOS.map((s) => (
+          {pool.map((s) => (
             <button
               key={s.id}
               onClick={() => {
@@ -188,6 +213,9 @@ export default function Coach() {
       {/* reply box */}
       <section>
         <h2 className="mb-3 text-base font-semibold text-ink">2 · Write your reply</h2>
+        {!scenario ? (
+          <p className="text-sm text-muted">Loading scenarios…</p>
+        ) : (
         <div className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none sm:p-5">
           {/* manager message bubble */}
           <div className="flex gap-3">
@@ -236,6 +264,7 @@ export default function Coach() {
             )}
           </div>
         </div>
+        )}
       </section>
 
       {error && (
