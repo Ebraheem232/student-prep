@@ -86,8 +86,8 @@ export default function Home() {
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
             {
-              title: "Paint your timetable",
-              body: "Tap the cells when you're in class. Everything else is your study time.",
+              title: "Upload your timetable",
+              body: "Snap your APSpace timetable; the AI reads your classes.",
               icon: (
                 <path d="M4 6h16v14H4zM8 3v4M16 3v4M4 10h16" strokeLinecap="round" />
               ),
@@ -123,7 +123,7 @@ export default function Home() {
 
       {/* ---------- AI coach result preview ---------- */}
       <section>
-        <div className="grid items-center gap-10 md:grid-cols-2">
+        <div className="grid items-start gap-10 md:grid-cols-2">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-ink">
               The AI coach tells you what recruiters would
@@ -156,7 +156,7 @@ export default function Home() {
               specific technologies. Name the outcome of your API work to make
               it memorable.
             </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid gap-3">
               <div className="rounded-xl border border-line p-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Your reply</h3>
                 <p className="mt-2 text-sm text-muted">“I study CS and did an internship…”</p>

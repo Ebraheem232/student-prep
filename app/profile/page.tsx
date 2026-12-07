@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getUserId, setUserName } from "@/lib/session";
+import { clearSession, getUserId, setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
@@ -52,6 +52,27 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [needsRegen, setNeedsRegen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  /** Delete the account; the DB cascades dependent rows. */
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/users/delete", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Could not delete the account.");
+        setDeleting(false);
+        return;
+      }
+      clearSession();
+      router.push("/");
+    } catch {
+      setError("Network error — could not delete the account.");
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/me")
@@ -328,6 +349,45 @@ export default function ProfilePage() {
             Regenerate my plan with the new settings
           </button>
         )}
+
+        {/* danger zone, bottom of the profile */}
+        <section className="mt-8 rounded-2xl border border-line bg-card p-5 dark:shadow-none">
+          <h2 className="text-base font-semibold text-ink">Danger zone</h2>
+          <p className="mt-1 text-sm text-muted">
+            Deleting your account removes your profile, timetable, plan and coach
+            history permanently.
+          </p>
+          {confirmDelete ? (
+            <div className="mt-4 space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-800 dark:bg-rose-950">
+              <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
+                Really delete your account and all data? This cannot be undone.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={deleteAccount}
+                  disabled={deleting}
+                  className="inline-flex h-11 items-center rounded-xl bg-rose-600 px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {deleting ? "Deleting…" : "Yes, delete everything"}
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={deleting}
+                  className="inline-flex h-11 items-center rounded-xl border border-line px-5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Keep my account
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="mt-4 inline-flex h-11 items-center rounded-xl border border-rose-300 px-4 text-sm font-medium text-rose-600 transition-colors duration-150 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+            >
+              Delete my account and data
+            </button>
+          )}
+        </section>
       </div>
     </div>
   );
