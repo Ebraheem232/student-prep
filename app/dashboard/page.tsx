@@ -222,7 +222,7 @@ export default function Dashboard() {
   const todayTasks = today ? tasks.filter((t) => t.date === today) : [];
   const upcomingStart = today ? addDays(today, 1) : "";
   const upcomingEnd = today ? addDays(today, 7) : "";
-  const upcoming = tasks.filter((t) => t.date > upcomingStart && t.date <= upcomingEnd);
+  const upcoming = tasks.filter((t) => t.date >= upcomingStart && t.date <= upcomingEnd);
 
   const upcomingByDay = (() => {
     const byDay = new Map<string, Task[]>();
