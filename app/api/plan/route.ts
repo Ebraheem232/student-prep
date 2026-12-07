@@ -43,11 +43,21 @@ export async function POST(req: NextRequest) {
     const today = todayInKl();
 
     // user; include_weekends/state may be missing until the schema patch is applied
-    const { data: user, error: userErr } = await sb
+    let { data: user, error: userErr } = await sb
       .from("users")
       .select("id, weekly_hours, target_role, include_weekends, state")
       .eq("id", userId)
       .single();
+    if (userErr && (userErr.code === "42703" || userErr.code === "PGRST204")) {
+      // degrade safely when the newer columns are not applied yet
+      const retry = await sb
+        .from("users")
+        .select("id, weekly_hours, target_role")
+        .eq("id", userId)
+        .single();
+      user = retry.data as typeof user;
+      userErr = retry.error;
+    }
     if (userErr || !user) {
       return NextResponse.json(
         { error: "User not found" },

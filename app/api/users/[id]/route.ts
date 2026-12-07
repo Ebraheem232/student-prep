@@ -29,11 +29,21 @@ export async function GET(
     );
   }
   try {
-    const { data, error } = await getSupabase()
+    let { data, error } = await getSupabase()
       .from("users")
       .select("id, name, email, uni, year, major, target_role, weekly_hours, level, include_weekends, state")
       .eq("id", session.id)
       .single();
+    // degrade safely when the newer columns are not applied yet
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      const retry = await getSupabase()
+        .from("users")
+        .select("id, name, email, uni, year, major, target_role, weekly_hours, level")
+        .eq("id", session.id)
+        .single();
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
     if (error || !data) {
       return NextResponse.json(
         { error: "User not found" },
@@ -181,12 +191,35 @@ export async function PATCH(
   }
 
   try {
-    const { data, error } = await getSupabase()
+    let { data, error } = await getSupabase()
       .from("users")
       .update(updates)
       .eq("id", userId)
       .select("id, name, uni, year, major, target_role, weekly_hours, level, include_weekends, state")
       .single();
+
+    // degrade safely when the newer columns are not applied yet: retry
+    // without the unknown keys/columns
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      const legacy = { ...updates } as Record<string, unknown>;
+      delete legacy.include_weekends;
+      delete legacy.state;
+      if (Object.keys(legacy).length === 0) {
+        // only new-field updates were requested and they can't persist yet
+        return NextResponse.json(
+          { error: "This setting is not available yet — run the pending schema update." },
+          { status: 501, headers: NO_STORE },
+        );
+      }
+      const retry = await getSupabase()
+        .from("users")
+        .update(legacy)
+        .eq("id", userId)
+        .select("id, name, uni, year, major, target_role, weekly_hours, level")
+        .single();
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       return NextResponse.json(
