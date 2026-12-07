@@ -59,13 +59,19 @@ export async function GET(
     };
 
     // total effective study hours for the user's track (profile hint);
-    // non-critical: null when the lookup fails
+    // ?role= overrides the track (used when previewing a role switch).
+    // Non-critical: null when the lookup fails.
+    const roleParam = new URL(req.url).searchParams.get("role");
+    const roleForHint =
+      roleParam && (ALLOWED_ROLES as readonly string[]).includes(roleParam)
+        ? roleParam
+        : data.target_role;
     let contentHours: number | null = null;
     try {
       const { data: rawRes, error: resErr } = await getSupabase()
         .from("resources")
         .select("type, base_hours")
-        .contains("role_tags", [data.target_role]);
+        .contains("role_tags", [roleForHint]);
       if (!resErr && rawRes) {
         contentHours = rawRes.reduce(
           (s: number, r: { type: string; base_hours: number }) =>

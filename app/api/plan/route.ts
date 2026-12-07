@@ -3,7 +3,8 @@ import { getSupabase } from "@/lib/db";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { computeGaps } from "@/lib/gaps";
 import { checkIpHourly } from "@/lib/globalLimits";
-import { schedule, effectiveHours } from "@/lib/schedule";
+import { schedule } from "@/lib/schedule";
+import { buildPlanNote } from "@/lib/planNote";
 import { isHoliday, Holiday } from "@/lib/holidays";
 import { todayInKl, nowInKl } from "@/lib/timezone";
 import { Temporal } from "@js-temporal/polyfill";
@@ -198,38 +199,14 @@ export async function POST(req: NextRequest) {
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
-    // plan info: remaining content for the role, when the user will finish
-    // it at their weekly hours, or how much their free time actually fits
-    const totalAvailable = resources
-      .filter((r) => r.roleTags.includes(targetRole))
-      .reduce(
-        (sum, r) =>
-          sum +
-          Math.max(
-            0,
-            effectiveHours(r.baseHours, r.type) - (doneHoursByResource.get(r.id) ?? 0),
-          ),
-        0,
-      );
-    const placedHours = tasks.reduce((s, t) => s + t.effectiveHours, 0);
-    let spreadNote: string | null = null;
-    if (tasks.length === 0) {
-      // nothing could be placed; the gaps message covers this
-      spreadNote = null;
-    } else if (placedHours + 0.05 < totalAvailable) {
-      // asked for more hours than the free time / caps could host
-      spreadNote = `You asked for ${weeklyHours}h/week; your free time fits about ${placedHours.toFixed(1)}h/week.`;
-    } else {
-      // all content placed: when does the plan end?
-      const lastDate = tasks.map((t) => t.date).sort().at(-1) as string;
-      const fmt = new Intl.DateTimeFormat("en-GB", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone: "Asia/Kuala_Lumpur",
-      });
-      spreadNote = `At ${weeklyHours}h/week you'll finish all ${totalAvailable.toFixed(1)}h of ${targetRole} content by ${fmt.format(new Date(`${lastDate}T12:00:00+08:00`))}. After that, keep practising in the Coach.`;
-    }
+    // plan note: shared helper so dashboard/roadmap show the same message
+    const spreadNote = buildPlanNote({
+      weeklyHours,
+      targetRole,
+      resources,
+      tasks,
+      doneHoursByResource,
+    });
 
     // idempotent regenerate: delete todo >= today, insert new, keep done
     const { error: txError } = await sb.rpc("regenerate_tasks", {

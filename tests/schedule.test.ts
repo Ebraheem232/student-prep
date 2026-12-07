@@ -659,3 +659,24 @@ describe("include weekends", () => {
     expect(moved.start).toBe("09:00");
   });
 });
+
+describe("role-specific resources come first", () => {
+  it("single-tag resources are scheduled before multi-tag ones", () => {
+    const gaps: Gap[] = [{ day: 0, start: "08:00", end: "22:00", minutes: 840 }];
+    const resources = [
+      makeResource("shared-sql", "course", 4, ["Data Analyst", "Cybersecurity Analyst"]),
+      makeResource("role-tryhackme", "lab", 4, ["Cybersecurity Analyst"]),
+      makeResource("shared-python", "course", 4, ["Cybersecurity Analyst", "AI/ML Engineer"]),
+      makeResource("role-linux", "lab", 4, ["Cybersecurity Analyst"]),
+    ];
+    const tasks = schedule(resources, gaps, 40, MONDAY, "Cybersecurity Analyst");
+    // first session on the first day must be a role-specific resource
+    const first = tasks.filter((t) => t.date === MONDAY.toString()).sort((a, b) => a.start.localeCompare(b.start))[0];
+    expect(["role-tryhackme", "role-linux"]).toContain(first.resourceId);
+    // and both role-specific ones appear before either shared one overall
+    const order = tasks.map((t) => t.resourceId);
+    const firstShared = Math.min(order.indexOf("shared-sql"), order.indexOf("shared-python"));
+    const lastRoleSpecific = Math.max(order.indexOf("role-tryhackme"), order.indexOf("role-linux"));
+    expect(lastRoleSpecific).toBeLessThan(firstShared);
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { clearSession, getUserId, setUserName } from "@/lib/session";
+import { clearSession, setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 import { STATES } from "@/lib/holidays";
 
@@ -54,12 +54,13 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [needsRegen, setNeedsRegen] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   // total effective hours in the user's track, for the weekly-hours hint
   const [contentHours, setContentHours] = useState<number | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   /** Delete the account; the DB cascades dependent rows. */
   async function deleteAccount() {
@@ -88,6 +89,7 @@ export default function ProfilePage() {
           return;
         }
         const me = await res.json();
+        setUserId(me.userId);
         const full = await fetch(`/api/users/${encodeURIComponent(me.userId)}`);
         if (!full.ok) throw new Error("Could not load your profile.");
         const data = await full.json();
@@ -112,14 +114,39 @@ export default function ProfilePage() {
       .finally(() => setLoading(false));
   }, [router]);
 
+  // recompute the content-hours hint whenever the (possibly unsaved) role
+  // changes, so the hint previews the new track before AND after saving
+  useEffect(() => {
+    const role = form?.target_role;
+    if (!role || !userId) return;
+    let cancelled = false;
+    fetch(`/api/users/${encodeURIComponent(userId)}?role=${encodeURIComponent(role)}`)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((data) => {
+        if (cancelled || typeof data?.content_hours !== "number") return;
+        setContentHours(data.content_hours > 0 ? data.content_hours : null);
+      })
+      .catch(() => {
+        // hint is non-critical
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form?.target_role, userId]);
+
   function update(field: keyof ProfileData, value: string) {
     setForm((f) => (f ? { ...f, [field]: value } : f));
     setSaved(false);
+    setSavedMessage(null);
   }
 
   function updateFlag(field: "include_weekends", value: boolean) {
     setForm((f) => (f ? { ...f, [field]: value } : f));
     setSaved(false);
+    setSavedMessage(null);
   }
 
   async function save() {
@@ -157,42 +184,43 @@ export default function ProfilePage() {
       } catch {
         // localStorage unavailable
       }
-      setSaved(true);
-      // role, weekly hours, weekend or state changed -> plan should be regenerated
-      if (
-        original &&
+      // role, weekly hours, weekend or state changed -> regenerate the plan
+      const planChanged =
+        original !== null &&
         (original.target_role !== form.target_role ||
           original.weekly_hours !== form.weekly_hours ||
           original.include_weekends !== form.include_weekends ||
-          original.state !== form.state)
-      ) {
-        setNeedsRegen(true);
+          original.state !== form.state);
+      const nextOriginal = { ...form };
+      setOriginal(nextOriginal);
+      if (!planChanged) {
+        setSaved(true);
+        return;
+      }
+      // auto-update the plan right after a successful save
+      try {
+        const planRes = await fetch("/api/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (planRes.ok) {
+          setSaved(true);
+          setSavedMessage("Saved — your plan was updated.");
+        } else if (planRes.status === 429) {
+          setSaved(true);
+          setSavedMessage("Saved. Plan update limit reached — press Regenerate on the Plan page later.");
+        } else {
+          const planData = await planRes.json().catch(() => ({}));
+          setSaved(true);
+          setError(planData.error ?? "Saved, but the plan could not be updated.");
+        }
+      } catch {
+        setSaved(true);
+        setError("Saved, but the plan could not be updated (network error).");
       }
     } catch {
       setError("Network error — could not save. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function regenerate() {
-    const userId = getUserId();
-    if (!userId) return;
-    setSaving(true);
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-      });
-      if (res.ok) {
-        router.push("/dashboard");
-      } else {
-        const data = await res.json();
-        setError(data.error ?? "Could not regenerate the plan.");
-      }
-    } catch {
-      setError("Network error — could not regenerate the plan.");
     } finally {
       setSaving(false);
     }
@@ -414,20 +442,10 @@ export default function ProfilePage() {
             )}
             {saved && (
               <p className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                Saved.
+                {savedMessage ?? "Saved."}
               </p>
             )}
           </form>
-        )}
-
-        {needsRegen && (
-          <button
-            onClick={regenerate}
-            disabled={saving}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
-          >
-            Regenerate my plan with the new settings
-          </button>
         )}
 
         {/* account settings, collapsed by default; holds the danger zone */}

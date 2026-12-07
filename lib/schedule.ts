@@ -96,6 +96,11 @@ export function schedule(
   const pool = resources
     .filter((r) => r.roleTags.includes(targetRole))
     .sort((a, b) => {
+      // role-specific resources (only this role's tag) come first, so a
+      // Cybersecurity plan starts with TryHackMe/Linux, not shared SQL/Python
+      const specificity =
+        (a.roleTags.length === 1 ? 0 : 1) - (b.roleTags.length === 1 ? 0 : 1);
+      if (specificity !== 0) return specificity;
       const order: Record<ResourceType, number> = { course: 0, lab: 1, article: 2, video: 3 };
       const d = order[a.type] - order[b.type];
       if (d !== 0) return d;

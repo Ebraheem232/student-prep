@@ -83,11 +83,9 @@ export default function Dashboard() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
         setTasks(data.tasks ?? []);
-        return data.tasks ?? [];
-      })
-      .then(async (tasks) => {
-        // H3: weekly-hours explanation from the profile + task totals, so the
-        // note shows after the FIRST plan generation too, not only Regenerate
+        // the SAME note the plan API computed — never recomputed here
+        setSpreadNote(typeof data.plan_note === "string" ? data.plan_note : null);
+        // user's state, for public-holiday tags in Upcoming
         try {
           const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
           if (!me?.userId) return;
@@ -95,28 +93,8 @@ export default function Dashboard() {
             r.ok ? r.json() : null,
           );
           if (typeof prof?.state === "string") setUserState(prof.state);
-          const weeklyHours = prof?.weekly_hours;
-          if (!weeklyHours || !tasks.length) return;
-          const totalHours = tasks.reduce(
-            (sum: number, t: { effective_hours: number }) => sum + t.effective_hours,
-            0,
-          );
-          // all content is in the plan: when does it finish?
-          const lastDate = tasks
-            .map((t: { date: string }) => t.date)
-            .sort()
-            .at(-1) as string;
-          const fmt = new Intl.DateTimeFormat("en-GB", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            timeZone: "Asia/Kuala_Lumpur",
-          });
-          setSpreadNote(
-            `At ${weeklyHours}h/week you'll finish all ${totalHours.toFixed(1)}h by ${fmt.format(new Date(`${lastDate}T12:00:00+08:00`))}. After that, keep practising in the Coach.`,
-          );
         } catch {
-          // note is non-critical
+          // state is non-critical
         }
       })
       .catch(() => setError("Could not load your plan. Check your connection and retry."))

@@ -147,7 +147,7 @@ export default function Home() {
               borrow from.
             </p>
             <Link
-              href={ctaHref}
+              href={loggedIn ? "/coach" : "/onboarding"}
               className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong"
             >
               {loggedIn ? "Practise with the coach" : "Try your first scenario"}
