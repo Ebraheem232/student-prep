@@ -56,7 +56,7 @@ export default function Dashboard() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [exportScope, setExportScope] = useState<"week" | "all">("all");
+  const [calMenuOpen, setCalMenuOpen] = useState(false);
 
   const partLabels = useMemo(
     () =>
@@ -272,9 +272,9 @@ export default function Dashboard() {
   }
 
   /** Download upcoming todo tasks as a .ics file (client-side only). */
-  function downloadIcs() {
+  function downloadIcs(scope: "week" | "all") {
     let todo = tasks.filter((t) => t.status === "todo");
-    if (exportScope === "week") {
+    if (scope === "week") {
       const [y, m, d] = (today ?? "").split("-").map(Number);
       const weekStart = (() => {
         if (!y) return "";
@@ -305,53 +305,87 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* 1. greeting + 6. compact toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{greeting()}, {firstName}</h1>
-          <p className="mt-1 text-sm text-muted">All times are Malaysia time (Asia/Kuala_Lumpur).</p>
+          <p className="mt-1 text-xs text-muted">All times are Malaysia time (Asia/Kuala_Lumpur).</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={regenerate}
             disabled={busy !== null}
-            className="min-h-11 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
           >
             {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
           </button>
           <button
             onClick={emailPlan}
             disabled={busy !== null}
-            className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
           >
-            {busy === "email" ? "Sending…" : "Email my action plan"}
+            {busy === "email" ? "Sending…" : "Email my plan"}
           </button>
-          <div>
-            <div className="flex rounded-xl border border-line bg-card p-1 text-xs" role="group" aria-label="Calendar export scope">
-              {(["week", "all"] as const).map((sc) => (
-                <button
-                  key={sc}
-                  onClick={() => setExportScope(sc)}
-                  aria-pressed={exportScope === sc}
-                  className={`min-h-9 rounded-lg px-3 py-1.5 font-medium transition-colors duration-150 ${
-                    exportScope === sc
-                      ? "bg-indigo-600 text-white dark:bg-indigo-500"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {sc === "week" ? "This week" : "All 4 weeks"}
-                </button>
-              ))}
-            </div>
+          {/* split-style calendar button: click = this week, chevron = menu */}
+          <div className="relative flex">
             <button
-              onClick={() => downloadIcs()}
+              onClick={() => downloadIcs("week")}
               disabled={tasks.filter((t) => t.status === "todo").length === 0}
-              className="mt-2 min-h-11 w-full rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+              className="inline-flex h-11 items-center rounded-l-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
             >
               Add to calendar
             </button>
-            <p className="mt-1 text-xs text-muted">
-              Imports into Google Calendar, Apple Calendar and Outlook.
-            </p>
+            <button
+              onClick={() => setCalMenuOpen((v) => !v)}
+              aria-expanded={calMenuOpen}
+              aria-label="Calendar export options"
+              disabled={tasks.filter((t) => t.status === "todo").length === 0}
+              className="inline-flex h-11 w-9 items-center justify-center rounded-r-xl border border-l-0 border-line text-muted transition-colors duration-150 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {calMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-10"
+                  aria-hidden="true"
+                  onClick={() => setCalMenuOpen(false)}
+                />
+                <div
+                  className="absolute right-0 top-12 z-20 w-56 rounded-xl border border-line bg-card p-1 shadow-lg"
+                  role="menu"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setCalMenuOpen(false);
+                  }}
+                >
+                  <button
+                    onClick={() => {
+                      downloadIcs("week");
+                      setCalMenuOpen(false);
+                    }}
+                    role="menuitem"
+                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-background"
+                  >
+                    This week
+                  </button>
+                  <button
+                    onClick={() => {
+                      downloadIcs("all");
+                      setCalMenuOpen(false);
+                    }}
+                    role="menuitem"
+                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-background"
+                  >
+                    All 4 weeks
+                  </button>
+                  <p className="px-3 pb-2 pt-1 text-xs text-muted">
+                    Imports into Google Calendar, Apple Calendar and Outlook.
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -373,7 +407,7 @@ export default function Dashboard() {
       )}
 
       {tasks.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-card px-4 py-12 text-center shadow-sm dark:shadow-none">
+        <div className="rounded-2xl border border-line bg-card p-5 text-center shadow-sm dark:shadow-none">
           <svg viewBox="0 0 24 24" className="mx-auto h-10 w-10 text-muted/60" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <rect x="3" y="4" width="18" height="17" rx="2" />
             <path d="M8 2v4M16 2v4M3 9h18" strokeLinecap="round" />
@@ -381,110 +415,39 @@ export default function Dashboard() {
           <p className="mt-4 text-sm text-muted">No plan yet — start by painting your timetable.</p>
           <Link
             href="/timetable"
-            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="mt-4 inline-flex h-11 items-center rounded-xl bg-indigo-600 px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
           >
             Build my plan
           </Link>
         </div>
       ) : (
         <>
-          <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none sm:p-6">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-base font-semibold text-ink">Career readiness</h2>
-              <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{pct}% ready</span>
-            </div>
-            <div
-              className="mt-3 h-3.5 w-full overflow-hidden rounded-full bg-line"
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Career readiness progress"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-200 dark:from-indigo-400 dark:to-sky-400"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <p className="mt-2.5 text-sm text-muted">
-              {doneHours.toFixed(1)} of {totalHours.toFixed(1)} hours done across your 4-week plan.
-            </p>
-          </section>
-
-          {progress && (
-            <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-ink">Soft skills</h2>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
-                    progress.level === "advanced"
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300"
-                      : progress.level === "intermediate"
-                        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
-                  }`}
-                >
-                  {progress.level}
-                </span>
-              </div>
-              {progress.attempts === 0 ? (
-                <p className="mt-3 text-sm text-muted">
-                  Try the AI coach to get your first score.
-                </p>
-              ) : (
-                <>
-                  <p className="mt-2 text-sm text-ink">
-                    Average {progress.average}/10 from {progress.attempts} attempt{progress.attempts === 1 ? "" : "s"}.
-                  </p>
-                  <div className="mt-3 flex items-end gap-1.5" aria-label="Last 5 coach scores">
-                    {progress.last_scores.map((s, i) => (
-                      <span
-                        key={i}
-                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold ${
-                          s >= 8
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300"
-                            : s >= 5
-                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300"
-                              : "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-300"
-                        }`}
-                      >
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </>
-              )}
-              {progress.next_level_hint && (
-                <p className="mt-3 text-xs text-muted">{progress.next_level_hint}</p>
-              )}
-              <Link
-                href="/coach"
-                className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-indigo-300 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
-              >
-                Practise with the AI coach
-              </Link>
-            </section>
-          )}
-
+          {/* 3. Today FIRST among content */}
           <section>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">
                 Today{today ? ` · ${formatDate(today)}` : ""}
               </h2>
               <button
                 onClick={rescheduleMissed}
                 disabled={busy !== null}
-                className="min-h-9 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
+                className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
               >
                 {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
               </button>
             </div>
             {todayTasks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line bg-card px-4 py-8 text-center text-sm text-muted dark:bg-transparent">
-                Nothing scheduled today. Enjoy the break.
+              <div className="rounded-2xl border border-dashed border-line bg-card p-5 text-center text-sm text-muted">
+                <p>Nothing scheduled today. Enjoy the break.</p>
+                <Link
+                  href="/roadmap"
+                  className="mt-3 inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+                >
+                  See the roadmap
+                </Link>
               </div>
             ) : (
-              <ol className="relative space-y-3 border-l-2 border-line pl-5">
+              <ol className="relative space-y-4 border-l-2 border-line pl-5">
                 {todayTasks.map((t) => (
                   <li key={t.id} className="relative">
                     <span
@@ -534,7 +497,7 @@ export default function Dashboard() {
                         </a>
                         <button
                           onClick={() => toggleDone(t)}
-                          className={`ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors duration-150 ${
+                          className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-colors duration-150 ${
                             t.status === "done"
                               ? "border border-line text-muted hover:border-emerald-400 hover:text-emerald-600 dark:hover:border-emerald-700 dark:hover:text-emerald-400"
                               : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
@@ -560,14 +523,39 @@ export default function Dashboard() {
             )}
           </section>
 
+          {/* 2. readiness */}
+          <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-ink">Career readiness</h2>
+              <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{pct}% ready</span>
+            </div>
+            <div
+              className="mt-3 h-3.5 w-full overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Career readiness progress"
+            >
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-200 dark:from-indigo-400 dark:to-sky-400"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <p className="mt-2.5 text-sm text-muted">
+              {doneHours.toFixed(1)} of {totalHours.toFixed(1)} hours done across your 4-week plan.
+            </p>
+          </section>
+
+          {/* 4. upcoming */}
           <section>
-            <h2 className="mb-3 text-base font-semibold text-ink">Upcoming</h2>
+            <h2 className="mb-4 text-base font-semibold text-ink">Upcoming</h2>
             {upcoming.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line bg-card px-4 py-8 text-center text-sm text-muted dark:bg-transparent">
+              <div className="rounded-2xl border border-dashed border-line bg-card p-5 text-center text-sm text-muted">
                 Nothing scheduled in the next 7 days.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {upcomingByDay.map(({ date, items }) => (
                   <div key={date} className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -598,11 +586,67 @@ export default function Dashboard() {
               </div>
             )}
           </section>
+
+          {/* 5. soft skills */}
+          {progress && (
+            <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-ink">Soft skills</h2>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
+                    progress.level === "advanced"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300"
+                      : progress.level === "intermediate"
+                        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300"
+                        : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {progress.level}
+                </span>
+              </div>
+              {progress.attempts === 0 ? (
+                <p className="mt-4 text-sm text-muted">
+                  Try the AI coach to get your first score.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 text-sm text-ink">
+                    Average {progress.average}/10 from {progress.attempts} attempt{progress.attempts === 1 ? "" : "s"}.
+                  </p>
+                  <div className="mt-3 flex items-end gap-1.5" aria-label="Last 5 coach scores">
+                    {progress.last_scores.map((s, i) => (
+                      <span
+                        key={i}
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold ${
+                          s >= 8
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300"
+                            : s >= 5
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300"
+                              : "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-300"
+                        }`}
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+              {progress.next_level_hint && (
+                <p className="mt-3 text-xs text-muted">{progress.next_level_hint}</p>
+              )}
+              <Link
+                href="/coach"
+                className="mt-4 inline-flex h-11 items-center rounded-xl border border-indigo-300 px-4 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+              >
+                Practise with the AI coach
+              </Link>
+            </section>
+          )}
         </>
       )}
 
-      {/* danger zone */}
-      <section className="mt-8 rounded-2xl border border-line bg-card p-5 dark:shadow-none">
+      {/* 7. danger zone last */}
+      <section className="rounded-2xl border border-line bg-card p-5 dark:shadow-none">
         <h2 className="text-base font-semibold text-ink">Danger zone</h2>
         <p className="mt-1 text-sm text-muted">
           Deleting your account removes your profile, timetable, plan and coach
@@ -617,14 +661,14 @@ export default function Dashboard() {
               <button
                 onClick={deleteAccount}
                 disabled={deleting}
-                className="min-h-11 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-11 items-center rounded-xl bg-rose-600 px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {deleting ? "Deleting…" : "Yes, delete everything"}
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
                 disabled={deleting}
-                className="min-h-11 rounded-xl border border-line px-5 py-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-11 items-center rounded-xl border border-line px-5 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Keep my account
               </button>
@@ -633,7 +677,7 @@ export default function Dashboard() {
         ) : (
           <button
             onClick={() => setConfirmDelete(true)}
-            className="mt-4 min-h-11 rounded-xl border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors duration-150 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
+            className="mt-4 inline-flex h-11 items-center rounded-xl border border-rose-300 px-4 text-sm font-medium text-rose-600 transition-colors duration-150 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
           >
             Delete my account and data
           </button>

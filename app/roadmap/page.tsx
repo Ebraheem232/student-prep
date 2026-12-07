@@ -155,7 +155,7 @@ export default function Roadmap() {
           <button
             onClick={() => downloadIcs(tasks, exportScope)}
             disabled={tasks.filter((t) => t.status === "todo").length === 0}
-            className="mt-2 min-h-11 w-full rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+            className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
           >
             Add to calendar
           </button>

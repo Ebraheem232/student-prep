@@ -301,7 +301,7 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
             >
               {saving ? "Saving…" : "Save profile"}
             </button>
@@ -312,7 +312,7 @@ export default function ProfilePage() {
           <button
             onClick={regenerate}
             disabled={saving}
-            className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-indigo-300 px-4 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
           >
             Regenerate my plan with the new settings
           </button>
