@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { hashPassword, passwordError } from "@/lib/password";
+import { checkIpHourly } from "@/lib/globalLimits";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -71,6 +72,16 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // best-effort limit: 20 new signups per IP per hour
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    if (!checkIpHourly("signup", ip, 20)) {
+      return NextResponse.json(
+        { error: "Too many signups from this network. Try again later." },
+        { status: 429, headers: NO_STORE },
+      );
+    }
+
     const sb = getSupabase();
 
     // signup only: an existing email must never be upserted or leak its id

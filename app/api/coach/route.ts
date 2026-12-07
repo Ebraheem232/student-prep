@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { chat, AiConfigError } from "@/lib/ai";
 import { getScenario } from "@/lib/scenarios";
+import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -119,6 +120,14 @@ export async function POST(req: NextRequest) {
     if ((count ?? 0) >= 10) {
       return NextResponse.json(
         { error: "Rate limit reached (10 attempts per hour). Try again later." },
+        { status: 429, headers: NO_STORE },
+      );
+    }
+
+    // global cap: at most 150 coach calls per day across all users
+    if (!checkDailyCap("coach", 150)) {
+      return NextResponse.json(
+        { error: TRY_TOMORROW },
         { status: 429, headers: NO_STORE },
       );
     }

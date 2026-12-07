@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { toMinutes, fromMinutes } from "@/lib/timezone";
+import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -239,6 +240,14 @@ export async function POST(req: NextRequest) {
     if (!checkRateLimit(userId)) {
       return NextResponse.json(
         { error: "Rate limit reached (5 timetable parses per hour)." },
+        { status: 429, headers: NO_STORE },
+      );
+    }
+
+    // global cap: at most 50 timetable parses per day across all users
+    if (!checkDailyCap("timetable-parse", 50)) {
+      return NextResponse.json(
+        { error: TRY_TOMORROW },
         { status: 429, headers: NO_STORE },
       );
     }
