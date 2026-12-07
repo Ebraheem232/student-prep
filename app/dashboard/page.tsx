@@ -49,6 +49,8 @@ export default function Dashboard() {
   const [busy, setBusy] = useState<"regen" | "resched" | "email" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [spreadNote, setSpreadNote] = useState<string | null>(null);
+  // greeting name: /api/me decides; localStorage is only the instant hint
+  const [serverName, setServerName] = useState<string | null>(null);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -109,6 +111,15 @@ export default function Dashboard() {
       .finally(() => {
         setLoading(false);
         setToday(klToday);
+      });
+    fetch("/api/me")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const me = await res.json();
+        setServerName(me.name?.split(" ")[0] ?? null);
+      })
+      .catch(() => {
+        // name is non-critical
       });
     fetch("/api/progress")
       .then(async (res) => {
@@ -267,9 +278,8 @@ export default function Dashboard() {
   })();
 
   const firstName =
-    typeof window !== "undefined"
-      ? getUserName() ?? "there"
-      : "there";
+    serverName ??
+    (typeof window !== "undefined" ? getUserName() ?? "there" : "there");
 
   function greeting(): string {
     const h = new Date().getHours();
@@ -520,6 +530,9 @@ export default function Dashboard() {
               >
                 Start now
               </a>
+              {spreadNote && (
+                <p className="mt-2 text-[13px] text-muted">{spreadNote}</p>
+              )}
             </section>
           ) : (
           <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
