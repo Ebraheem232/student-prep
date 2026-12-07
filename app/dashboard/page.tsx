@@ -54,6 +54,7 @@ export default function Dashboard() {
   const [serverName, setServerName] = useState<string | null>(null);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [completedOpen, setCompletedOpen] = useState(false);
 
   const partLabels = useMemo(
     () =>
@@ -246,14 +247,17 @@ export default function Dashboard() {
   const pct = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
 
   const todayTasks = today ? tasks.filter((t) => t.date === today) : [];
-  // first not-done session from today onward, for the 0-progress Next-up card
-  // N2: "now" in Malaysia time as HH:MM (client-side)
+  const todayTodo = todayTasks.filter((t) => t.status !== "done");
+  const todayDone = todayTasks.filter((t) => t.status === "done");
+  // "now" in Malaysia time as HH:MM (client-side)
   const nowHHMM = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kuala_Lumpur",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).format(new Date());
+  // first undone session today that hasn't ended yet -> "Up next" badge
+  const upNextId = todayTodo.find((t) => t.end > nowHHMM)?.id ?? null;
   // first not-done task that hasn't ended yet: later today, or any future day
   const nextTask = tasks
     .filter(
@@ -416,8 +420,14 @@ export default function Dashboard() {
                 </Link>
               </div>
             ) : (
-              <ol className="relative space-y-4 border-l-2 border-line pl-5">
-                {todayTasks.map((t) => (
+              <>
+                {todayTodo.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50 p-5 text-center text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    All done for today — great work.
+                  </div>
+                ) : (
+                  <ol className="relative space-y-4 border-l-2 border-line pl-5">
+                    {todayTodo.map((t) => (
                   <li key={t.id} className="relative">
                     <span
                       className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 ${
@@ -430,6 +440,11 @@ export default function Dashboard() {
                     <div className="rounded-2xl border border-line bg-card p-4 shadow-sm transition-colors duration-150 dark:shadow-none">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm text-muted">{t.start}–{t.end}</span>
+                        {t.id === upNextId && (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-strong dark:bg-accent-strong/20 dark:text-accent">
+                            Up next
+                          </span>
+                        )}
                         <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium capitalize text-ink dark:bg-line/40 dark:text-ink">
                           {t.type}
                         </span>
@@ -492,8 +507,64 @@ export default function Dashboard() {
                       </div>
                     </div>
                   </li>
-                ))}
-              </ol>
+                    ))}
+                  </ol>
+                )}
+                {todayDone.length > 0 && (
+                  <div className="mt-4 rounded-2xl border border-line bg-card shadow-sm dark:shadow-none">
+                    <button
+                      onClick={() => setCompletedOpen((o) => !o)}
+                      className="flex w-full items-center gap-2 px-4 py-3 text-left"
+                      aria-expanded={completedOpen}
+                      aria-controls="today-completed"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className={`h-4 w-4 shrink-0 text-muted transition-transform duration-150 ${completedOpen ? "rotate-90" : ""}`}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        aria-hidden="true"
+                      >
+                        <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span className="text-sm font-medium text-ink">
+                        Completed ({todayDone.length})
+                      </span>
+                      <span className="ml-auto text-xs text-muted">
+                        {completedOpen ? "Hide" : "Show"}
+                      </span>
+                    </button>
+                    {completedOpen && (
+                      <ol id="today-completed" className="space-y-2 border-t border-line px-4 pb-4 pt-3">
+                        {todayDone.map((t) => (
+                          <li key={t.id} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <span className="shrink-0 font-mono text-xs text-muted">{t.start}–{t.end}</span>
+                            <a
+                              href={t.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-w-0 flex-1 truncate text-sm text-muted line-through underline decoration-transparent transition-colors duration-150 hover:decoration-current"
+                            >
+                              {t.title}
+                            </a>
+                            <button
+                              onClick={() => toggleDone(t)}
+                              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-accent-strong dark:hover:text-accent"
+                              aria-label={`Undo ${t.title}`}
+                            >
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1015.5-6.2M3 4v5h5" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              Undo
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </section>
 
