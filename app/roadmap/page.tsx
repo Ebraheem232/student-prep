@@ -69,6 +69,37 @@ export default function Roadmap() {
 
   const today = useMemo(() => klToday(), []);
 
+  const [spreadNote, setSpreadNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    // H3 follow-up: weekly-hours explanation (content vs the user's choice)
+    (async () => {
+      try {
+        const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
+        if (!me?.userId) return;
+        const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
+          r.ok ? r.json() : null,
+        );
+        const weeklyHours = prof?.weekly_hours;
+        if (!weeklyHours) return;
+        const tasksRes = await fetch("/api/tasks");
+        const tasksData = tasksRes.ok ? await tasksRes.json() : { tasks: [] };
+        const totalHours = (tasksData.tasks ?? []).reduce(
+          (sum: number, t: { effective_hours: number }) => sum + t.effective_hours,
+          0,
+        );
+        const scheduledPerWeek = totalHours / 4;
+        if (scheduledPerWeek + 0.05 < weeklyHours) {
+          setSpreadNote(
+            `Your plan has ${totalHours.toFixed(1)}h of content, so we've scheduled about ${scheduledPerWeek.toFixed(1)}h/week across 4 weeks (you chose ${weeklyHours}h/week).`,
+          );
+        }
+      } catch {
+        // note is non-critical
+      }
+    })();
+  }, []);
+
   useEffect(() => {
     fetch("/api/tasks")
       .then(async (res) => {
@@ -149,6 +180,12 @@ export default function Roadmap() {
           }}
         />
       </div>
+
+      {spreadNote && (
+        <p className="rounded-xl border border-line bg-card px-4 py-3 text-[13px] text-muted">
+          {spreadNote}
+        </p>
+      )}
 
       {downloadNote && (
         <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">

@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
       );
     const spreadNote =
       totalAvailable / 4 < weeklyHours
-        ? `Your plan has ${totalAvailable.toFixed(1)}h of content, so we've scheduled about ${(totalAvailable / 4).toFixed(1)}h/week across 4 weeks. Add more resources later to use your full ${weeklyHours}h/week.`
+        ? `Your plan has ${totalAvailable.toFixed(1)}h of content, so we've scheduled about ${(totalAvailable / 4).toFixed(1)}h/week across 4 weeks (you chose ${weeklyHours}h/week).`
         : null;
 
     // idempotent regenerate: delete todo >= today, insert new, keep done
