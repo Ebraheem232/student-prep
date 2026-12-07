@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { chat, AiConfigError } from "@/lib/ai";
 import { getScenario } from "@/lib/scenarios";
 import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
@@ -57,8 +58,6 @@ function parseCoachResult(raw: string): CoachResult {
   return { score, feedback: feedback.trim(), rewrite: rewrite.trim() };
 }
 
-const UUID_RE = /^[0-9a-f-]{36}$/i;
-
 export async function POST(req: NextRequest) {
   let body: { userId?: unknown; scenarioId?: unknown; reply?: unknown };
   try {
@@ -70,16 +69,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
   const scenarioId = typeof body.scenarioId === "string" ? body.scenarioId : "";
   const reply = typeof body.reply === "string" ? body.reply.trim() : "";
 
-  if (!UUID_RE.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
   const scenario = getScenario(scenarioId);
   if (!scenario) {
     return NextResponse.json(

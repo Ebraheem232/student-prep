@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { hashPassword, passwordError } from "@/lib/password";
 import { checkIpHourly } from "@/lib/globalLimits";
+import { createSessionValue } from "@/lib/serverSession";
+import { buildSessionCookie } from "@/lib/sessionUser";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -116,7 +118,7 @@ export async function POST(req: NextRequest) {
         weekly_hours: weeklyHours as number,
         password_hash: passwordHash,
       })
-      .select("id, email, name")
+      .select("id, email, name, session_version")
       .single();
 
     if (error) {
@@ -130,9 +132,18 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
-    return NextResponse.json(
-      { user_id: data.id, email: data.email, name: data.name },
-      { status: 201, headers: NO_STORE },
+    // sign the new user in (session cookie, 14 days)
+    const cookie = createSessionValue(data.id, data.session_version ?? 0);
+    return new NextResponse(
+      JSON.stringify({ user_id: data.id, email: data.email, name: data.name }),
+      {
+        status: 201,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "Set-Cookie": buildSessionCookie(cookie, 14 * 24 * 60 * 60),
+        },
+      },
     );
   } catch (e) {
     console.error("[api/users] signup failed:", String(e).slice(0, 200));

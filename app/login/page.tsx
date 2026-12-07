@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { setUserId, setUserName } from "@/lib/session";
+import { setUserName } from "@/lib/session";
 
 const inputClass =
   "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
@@ -32,15 +32,12 @@ export default function Login() {
         return;
       }
       try {
-        setUserId(data.userId);
         setUserName(data.name?.split(" ")[0] ?? "");
       } catch {
         // localStorage unavailable
       }
       // go to the dashboard if the user has tasks, else the timetable
-      const tasksRes = await fetch(
-        `/api/tasks?userId=${encodeURIComponent(data.userId)}`,
-      );
+      const tasksRes = await fetch("/api/tasks");
       const tasksData = await tasksRes.json().catch(() => ({}));
       router.push(tasksData.tasks?.length > 0 ? "/dashboard" : "/timetable");
     } catch {

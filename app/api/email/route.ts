@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { todayInKl } from "@/lib/timezone";
 import { sendEmail, maskEmail, escapeHtml, EmailConfigError, EmailSendError } from "@/lib/email";
 
@@ -25,23 +26,12 @@ function addDays(iso: string, days: number): string {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { userId?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON body" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  // body is ignored; the recipient comes from the session user
+  await req.json().catch(() => null);
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   try {
     const sb = getSupabase();

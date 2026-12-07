@@ -54,15 +54,16 @@ export default function ProfilePage() {
   const [needsRegen, setNeedsRegen] = useState(false);
 
   useEffect(() => {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
-    fetch(`/api/users/${encodeURIComponent(userId)}`)
+    fetch("/api/me")
       .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
+        if (res.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const me = await res.json();
+        const full = await fetch(`/api/users/${encodeURIComponent(me.userId)}`);
+        if (!full.ok) throw new Error("Could not load your profile.");
+        const data = await full.json();
         const loaded: ProfileData = {
           name: data.name ?? "",
           email: data.email ?? "",
@@ -85,12 +86,16 @@ export default function ProfilePage() {
   }
 
   async function save() {
-    const userId = getUserId();
-    if (!userId || !form) return;
+    if (!form) return;
+    const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
+    if (!me?.userId) {
+      router.replace("/login");
+      return;
+    }
     setError(null);
     setSaving(true);
     try {
-      const res = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+      const res = await fetch(`/api/users/${encodeURIComponent(me.userId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

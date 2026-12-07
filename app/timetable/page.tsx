@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getUserId } from "@/lib/session";
 import { parseTimetableText } from "@/lib/parseTimetable";
 import { computeGaps } from "@/lib/gaps";
 
@@ -107,12 +106,7 @@ export default function Timetable() {
   const paintValue = useRef<boolean | null>(null);
 
   useEffect(() => {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
-    fetch(`/api/busy-slots?userId=${encodeURIComponent(userId)}`)
+    fetch("/api/busy-slots")
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
@@ -246,18 +240,12 @@ export default function Timetable() {
   // ---- save ----
   async function save() {
     setError(null);
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
     setSaving(true);
     try {
       const saveRes = await fetch("/api/busy-slots", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           slots: slots.map((s) => ({
             day: s.day,
             start_time: s.start,
@@ -273,7 +261,7 @@ export default function Timetable() {
       const planRes = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       if (!planRes.ok) {
         const planData = await planRes.json();
@@ -320,11 +308,6 @@ export default function Timetable() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
     if (file.size > 8 * 1024 * 1024) {
       setError("That image is over 8MB. Try a smaller screenshot.");
       return;
@@ -341,7 +324,7 @@ export default function Timetable() {
       const res = await fetch("/api/timetable/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, image: dataUrl }),
+        body: JSON.stringify({ image: dataUrl }),
       });
       const data = await res.json();
       if (!res.ok) {

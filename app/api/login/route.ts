@@ -6,6 +6,8 @@ import {
   lockUntil,
   MAX_FAILED_LOGINS,
 } from "@/lib/password";
+import { createSessionValue } from "@/lib/serverSession";
+import { buildSessionCookie } from "@/lib/sessionUser";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -67,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     const { data: user } = await sb
       .from("users")
-      .select("id, name, password_hash, failed_logins, locked_until")
+      .select("id, name, password_hash, failed_logins, locked_until, session_version")
       .eq("email", email)
       .maybeSingle();
 
@@ -108,10 +110,16 @@ export async function POST(req: NextRequest) {
       .update({ failed_logins: 0, locked_until: null })
       .eq("id", user.id);
 
-    return NextResponse.json(
-      { userId: user.id, name: user.name },
-      { headers: NO_STORE },
-    );
+    // set the signed session cookie (14 days)
+    const cookie = createSessionValue(user.id, user.session_version ?? 0);
+    return new NextResponse(JSON.stringify({ userId: user.id, name: user.name }), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Set-Cookie": buildSessionCookie(cookie, 14 * 24 * 60 * 60),
+      },
+    });
   } catch (e) {
     console.error("[api/login] failed:", String(e).slice(0, 200));
     return NextResponse.json(

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { computeGaps } from "@/lib/gaps";
 import { reschedule } from "@/lib/schedule";
 import { todayInKl } from "@/lib/timezone";
@@ -11,39 +12,16 @@ export const revalidate = 0;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(req: NextRequest) {
-  let body: { userId?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON body" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  // body is ignored; the action applies to the session user only
+  await req.json().catch(() => null);
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   try {
     const sb = getSupabase();
     const today = todayInKl();
-
-    const { data: user, error: userErr } = await sb
-      .from("users")
-      .select("id")
-      .eq("id", userId)
-      .single();
-    if (userErr || !user) {
-      return NextResponse.json(
-        { error: "User not found" },
-        { status: 404, headers: NO_STORE },
-      );
-    }
 
     // all tasks (past todo tasks are the ones to move; future ones occupy gaps)
     const { data: rawTasks, error: tasksErr } = await sb

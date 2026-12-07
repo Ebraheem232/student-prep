@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -14,24 +15,23 @@ const ALLOWED_ROLES = [
   "Cybersecurity Analyst",
 ] as const;
 
-const UUID_RE = /^[0-9a-f-]{36}$/i;
-
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } },
 ) {
-  const userId = params.id;
-  if (!userId || !UUID_RE.test(userId)) {
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  if (params.id !== session.id) {
     return NextResponse.json(
-      { error: "Invalid user id" },
-      { status: 400, headers: NO_STORE },
+      { error: "User not found" },
+      { status: 404, headers: NO_STORE },
     );
   }
   try {
     const { data, error } = await getSupabase()
       .from("users")
       .select("id, name, email, uni, year, major, target_role, weekly_hours, level")
-      .eq("id", userId)
+      .eq("id", session.id)
       .single();
     if (error || !data) {
       return NextResponse.json(
@@ -53,13 +53,15 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: { id: string } },
 ) {
-  const userId = params.id;
-  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  if (params.id !== session.id) {
     return NextResponse.json(
-      { error: "Invalid user id" },
-      { status: 400, headers: NO_STORE },
+      { error: "User not found" },
+      { status: 404, headers: NO_STORE },
     );
   }
+  const userId = session.id;
 
   let body: Record<string, unknown>;
   try {

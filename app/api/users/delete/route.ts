@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized, clearSessionCookieHeader } from "@/lib/sessionUser";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -7,23 +8,9 @@ export const revalidate = 0;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(req: NextRequest) {
-  let body: { userId?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON body" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
-
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   try {
     const sb = getSupabase();
@@ -43,10 +30,14 @@ export async function POST(req: NextRequest) {
 
     // dependent rows (busy_slots, tasks, sim_attempts, email_sends) are
     // removed by the database's ON DELETE CASCADE
-    return NextResponse.json(
-      { deleted: true },
-      { headers: NO_STORE },
-    );
+    return new NextResponse(JSON.stringify({ deleted: true }), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Set-Cookie": clearSessionCookieHeader(),
+      },
+    });
   } catch (e) {
     console.error("[api/users/delete] failed:", String(e).slice(0, 200));
     return NextResponse.json(

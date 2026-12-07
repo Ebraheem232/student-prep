@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -23,13 +24,9 @@ interface SlotInput {
 }
 
 export async function GET(req: NextRequest) {
-  const userId = req.nextUrl.searchParams.get("userId");
-  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   try {
     const { data, error } = await getSupabase()
@@ -65,13 +62,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   if (!Array.isArray(body.slots)) {
     return NextResponse.json(
@@ -121,18 +114,6 @@ export async function POST(req: NextRequest) {
 
   try {
     const sb = getSupabase();
-
-    const { data: user, error: userErr } = await sb
-      .from("users")
-      .select("id")
-      .eq("id", userId)
-      .single();
-    if (userErr || !user) {
-      return NextResponse.json(
-        { error: "User not found" },
-        { status: 404, headers: NO_STORE },
-      );
-    }
 
     // delete-then-insert in one transaction
     const { error: txError } = await sb.rpc("replace_busy_slots", {

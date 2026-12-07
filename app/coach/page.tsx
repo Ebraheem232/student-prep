@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getUserId } from "@/lib/session";
 
 const SCENARIOS = [
   {
@@ -99,12 +98,7 @@ export default function Coach() {
   const tooLong = reply.length > 1500;
 
   useEffect(() => {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
-    fetch(`/api/coach/history?userId=${encodeURIComponent(userId)}`)
+    fetch("/api/coach/history")
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
@@ -116,11 +110,6 @@ export default function Coach() {
   }, [router]);
 
   async function submit() {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
     setError(null);
     setRateLimited(false);
     setResult(null);
@@ -130,7 +119,7 @@ export default function Coach() {
       const res = await fetch("/api/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, scenarioId, reply }),
+        body: JSON.stringify({ scenarioId, reply }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -139,9 +128,7 @@ export default function Coach() {
         return;
       }
       setResult(data);
-      const h = await fetch(
-        `/api/coach/history?userId=${encodeURIComponent(userId)}`,
-      ).then((r) => r.json());
+      const h = await fetch("/api/coach/history").then((r) => r.json());
       if (h.attempts) setHistory(h.attempts);
     } catch {
       setError("Network error — is the server running?");

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -18,7 +19,7 @@ export async function PATCH(
     );
   }
 
-  let body: { userId?: unknown; status?: unknown };
+  let body: { status?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -28,13 +29,9 @@ export async function PATCH(
     );
   }
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   if (body.status !== "todo" && body.status !== "done") {
     return NextResponse.json(

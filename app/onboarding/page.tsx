@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getUserId, setUserId, setUserName } from "@/lib/session";
+import { getUserId, setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, EMAIL_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
@@ -104,7 +104,6 @@ export default function Onboarding() {
         return;
       }
       try {
-        setUserId(data.user_id);
         setUserName(form.name.trim().split(" ")[0]);
       } catch {
         // localStorage unavailable

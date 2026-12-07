@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { getUserId } from "@/lib/session";
 import { groupByWeek, RoadmapTask } from "@/lib/roadmap";
 import { computePartLabels } from "@/lib/partLabels";
 import { buildIcs } from "@/lib/ics";
@@ -73,12 +72,7 @@ export default function Roadmap() {
   const today = useMemo(() => klToday(), []);
 
   useEffect(() => {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
-    fetch(`/api/tasks?userId=${encodeURIComponent(userId)}`)
+    fetch("/api/tasks")
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);

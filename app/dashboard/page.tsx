@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { clearSession, getUserId, getUserName } from "@/lib/session";
+import { clearSession, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
 import { computePartLabels } from "@/lib/partLabels";
 
@@ -78,12 +78,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const userId = getUserId();
-    if (!userId) {
-      router.replace("/login");
-      return;
-    }
-    fetch(`/api/tasks?userId=${encodeURIComponent(userId)}`)
+    fetch("/api/tasks")
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
@@ -94,7 +89,7 @@ export default function Dashboard() {
         setLoading(false);
         setToday(klToday);
       });
-    fetch(`/api/progress?userId=${encodeURIComponent(userId)}`)
+    fetch("/api/progress")
       .then(async (res) => {
         const data = await res.json();
         if (res.ok) setProgress(data);
@@ -105,8 +100,6 @@ export default function Dashboard() {
   }, [router, klToday]);
 
   async function toggleDone(task: Task) {
-    const userId = getUserId();
-    if (!userId) return;
     const nextStatus = task.status === "done" ? "todo" : "done";
 
     // optimistic update
@@ -119,7 +112,7 @@ export default function Dashboard() {
       const res = await fetch(`/api/tasks/${task.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, status: nextStatus }),
+        body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -135,8 +128,6 @@ export default function Dashboard() {
   }
 
   async function regenerate() {
-    const userId = getUserId();
-    if (!userId) return;
     setBusy("regen");
     setNotice(null);
     setError(null);
@@ -144,7 +135,7 @@ export default function Dashboard() {
       const res = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
@@ -163,8 +154,6 @@ export default function Dashboard() {
   }
 
   async function rescheduleMissed() {
-    const userId = getUserId();
-    if (!userId) return;
     setBusy("resched");
     setNotice(null);
     setError(null);
@@ -172,7 +161,7 @@ export default function Dashboard() {
       const res = await fetch("/api/tasks/reschedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
@@ -182,7 +171,7 @@ export default function Dashboard() {
           : "Nothing to reschedule — you're up to date.",
       );
       // reload tasks to show the moved placements
-      const t2 = await fetch(`/api/tasks?userId=${encodeURIComponent(userId!)}`).then((r) => r.json());
+      const t2 = await fetch("/api/tasks").then((r) => r.json());
       if (t2.tasks) setTasks(t2.tasks);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not reschedule.");
@@ -192,8 +181,6 @@ export default function Dashboard() {
   }
 
   async function emailPlan() {
-    const userId = getUserId();
-    if (!userId) return;
     setBusy("email");
     setEmailNotice(null);
     setError(null);
@@ -201,7 +188,7 @@ export default function Dashboard() {
       const res = await fetch("/api/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `Failed (${res.status})`);
@@ -250,14 +237,12 @@ export default function Dashboard() {
 
   /** Delete the account; the DB cascades dependent rows. */
   async function deleteAccount() {
-    const userId = getUserId();
-    if (!userId) return;
     setDeleting(true);
     try {
       const res = await fetch("/api/users/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({}),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));

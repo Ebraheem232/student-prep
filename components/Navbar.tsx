@@ -42,7 +42,12 @@ export default function Navbar() {
     return () => window.removeEventListener("student-prep:name-changed", refresh);
   }, []);
 
-  function logout() {
+  async function logout() {
+    try {
+      await fetch("/api/logout", { method: "POST" });
+    } catch {
+      // best effort: clear the local session regardless
+    }
     clearSession();
     router.push("/");
   }

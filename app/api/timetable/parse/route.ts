@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabase } from "@/lib/db";
+import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { toMinutes, fromMinutes } from "@/lib/timezone";
 import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
 
@@ -203,7 +203,7 @@ async function callVision(imageDataUrl: string): Promise<unknown> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { userId?: unknown; image?: unknown };
+  let body: { image?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -213,13 +213,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userId = typeof body.userId === "string" ? body.userId : "";
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
-    return NextResponse.json(
-      { error: "Missing or invalid userId" },
-      { status: 400, headers: NO_STORE },
-    );
-  }
+  const session = await getSessionUser(req);
+  if (!session) return unauthorized();
+  const userId = session.id;
 
   const image = typeof body.image === "string" ? body.image : "";
   const dataUrlMatch = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(image);
@@ -241,18 +237,6 @@ export async function POST(req: NextRequest) {
 
   // the image is processed in memory only; never written to disk, DB, or logs
   try {
-    const { data: user, error: userErr } = await getSupabase()
-      .from("users")
-      .select("id")
-      .eq("id", userId)
-      .single();
-    if (userErr || !user) {
-      return NextResponse.json(
-        { error: "User not found" },
-        { status: 404, headers: NO_STORE },
-      );
-    }
-
     if (!checkRateLimit(userId)) {
       return NextResponse.json(
         { error: "Too many timetable reads — try again in an hour." },
