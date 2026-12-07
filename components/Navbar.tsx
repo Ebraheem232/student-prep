@@ -8,6 +8,7 @@ import { clearUserId } from "@/lib/session";
 
 const LINKS = [
   { href: "/dashboard", label: "Plan" },
+  { href: "/roadmap", label: "Roadmap" },
   { href: "/timetable", label: "Timetable" },
   { href: "/coach", label: "Coach" },
   { href: "/profile", label: "Profile" },
