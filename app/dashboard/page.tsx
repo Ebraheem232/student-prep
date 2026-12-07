@@ -205,8 +205,20 @@ export default function Dashboard() {
 
   const todayTasks = today ? tasks.filter((t) => t.date === today) : [];
   // first not-done session from today onward, for the 0-progress Next-up card
+  // N2: "now" in Malaysia time as HH:MM (client-side)
+  const nowHHMM = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
+  // first not-done task that hasn't ended yet: later today, or any future day
   const nextTask = tasks
-    .filter((t) => t.status === "todo" && (!today || t.date >= today))
+    .filter(
+      (t) =>
+        t.status === "todo" &&
+        (!today || t.date > today || (t.date === today && t.end > nowHHMM)),
+    )
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))[0] ?? null;
   const upcomingStart = today ? addDays(today, 1) : "";
   const upcomingEnd = today ? addDays(today, 7) : "";

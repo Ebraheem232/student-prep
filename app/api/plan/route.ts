@@ -4,7 +4,7 @@ import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { computeGaps } from "@/lib/gaps";
 import { checkIpHourly } from "@/lib/globalLimits";
 import { schedule, effectiveHours } from "@/lib/schedule";
-import { todayInKl } from "@/lib/timezone";
+import { todayInKl, nowInKl } from "@/lib/timezone";
 import { Temporal } from "@js-temporal/polyfill";
 import { BusySlot, Resource, ScheduledTask } from "@/lib/types";
 
@@ -156,6 +156,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // N2: never schedule in the past — on today, slots start no earlier
+    // than "now" rounded up to the next 15 minutes
+    const nowDt = nowInKl();
+    const nowMin = Math.ceil((nowDt.hour * 60 + nowDt.minute) / 15) * 15;
+
     const scheduled = schedule(
       resources,
       gaps,
@@ -164,6 +169,7 @@ export async function POST(req: NextRequest) {
       targetRole,
       doneHoursByResource,
       doneHoursByWeek,
+      nowMin,
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 

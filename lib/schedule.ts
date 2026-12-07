@@ -62,6 +62,9 @@ export function schedule(
   targetRole: string,
   doneHoursByResource: Map<string, number> = new Map(),
   doneHoursByWeek: Map<string, number> = new Map(),
+  /** Minutes since midnight; on the FIRST day only slots starting at/after
+   *  this are used (N2: never schedule in the past). */
+  firstDayNotBeforeMin?: number,
 ): ScheduledTask[] {
   const pool = resources
     .filter((r) => r.roleTags.includes(targetRole))
@@ -124,8 +127,17 @@ export function schedule(
     );
     const dayBudgetStart = budget;
 
-    for (const gap of dayGaps) {
+    for (const rawGap of dayGaps) {
       if (pool.length === 0) break;
+      // N2: on the first day, clip the gap to start no earlier than "now"
+      // (rounded up to the next 15 minutes)
+      let gapStart = rawGap.start;
+      if (firstDayNotBeforeMin !== undefined) {
+        const clipped = Math.max(toMin(rawGap.start), firstDayNotBeforeMin);
+        gapStart = fromMin(clipped);
+      }
+      const gap = { ...rawGap, start: gapStart };
+      if (toMin(gap.end) - toMin(gap.start) < 30) continue; // clipped away
       let cursor = gap.start;
       const gapEnd = gap.end;
 
