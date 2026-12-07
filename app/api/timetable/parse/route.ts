@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { toMinutes, fromMinutes } from "@/lib/timezone";
 import { checkDailyCap, TRY_TOMORROW } from "@/lib/globalLimits";
+import { chat, AiConfigError, AiRequestError } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -9,7 +10,6 @@ export const maxDuration = 30;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-const VISION_MODEL = process.env.ILMU_VISION_MODEL ?? "ilmu-vision-v1.3";
 const DAY_START = "06:00";
 const DAY_END = "23:00";
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -148,7 +148,7 @@ function normalizeEntries(rawEntries: TranscribedEntry[]): {
         cur = { ...s };
       }
     }
-    if (cur) slots.push({ day: cur.day, start_time: fromMinutes(cur.startMin), end_time: fromMinutes(cur.endMin) });
+    if (cur) slots.push({ day: cur.day, start_time: fromMinutes(cur.startMin), end_time: fromMinutes(cur.endMin), label: cur.label });
   }
 
   return { slots, transcribed, dropped };
@@ -165,40 +165,20 @@ function extractJson(text: string): unknown {
 }
 
 async function callVision(imageDataUrl: string): Promise<unknown> {
-  const base = process.env.ILMU_BASE_URL;
-  const key = process.env.ILMU_API_KEY;
-  if (!base || !key) throw new Error("AI is not configured on the server");
-
-  const res = await fetch(`${base.replace(/\/$/, "")}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model: VISION_MODEL,
-      temperature: 0,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Transcribe the class entries from this timetable." },
-            { type: "image_url", image_url: { url: imageDataUrl } },
-          ],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(25_000),
-  });
-  if (!res.ok) {
-    throw new Error(`vision model returned ${res.status}`);
-  }
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("vision model returned no content");
+  // ILMU first, Gemini as automatic fallback (see lib/ai.ts)
+  const content = await chat(
+    [
+      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Transcribe the class entries from this timetable." },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      },
+    ],
+    { temperature: 0, vision: true },
+  );
   return extractJson(content);
 }
 
@@ -264,7 +244,7 @@ export async function POST(req: NextRequest) {
         }
         if (attempt === 1) entries = [];
       } catch (e) {
-        if (attempt === 1) throw e;
+        if (attempt === 1 || e instanceof AiRequestError || e instanceof AiConfigError) throw e;
       }
     }
     if (entries === null) entries = [];
@@ -281,7 +261,7 @@ export async function POST(req: NextRequest) {
       e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200),
     );
     return NextResponse.json(
-      { error: "Could not read the timetable. Try a clearer screenshot or mark cells manually." },
+      { error: "The AI timetable reader is busy right now. Please try again in a minute, or use Paste timetable text." },
       { status: 502, headers: NO_STORE },
     );
   }
