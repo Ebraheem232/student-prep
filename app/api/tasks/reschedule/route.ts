@@ -7,6 +7,7 @@ function toMin2(t: string): number {
 }
 import { computeGaps } from "@/lib/gaps";
 import { reschedule } from "@/lib/schedule";
+import { isHoliday, Holiday } from "@/lib/holidays";
 import { todayInKl, nowInKl } from "@/lib/timezone";
 import { BusySlot, ExistingTask } from "@/lib/types";
 
@@ -27,11 +28,11 @@ export async function POST(req: NextRequest) {
     const sb = getSupabase();
     const today = todayInKl();
 
-    // user's weekend preference; include_weekends may be missing until the
-    // schema patch is applied (defaults to false)
+    // user's weekend preference; include_weekends/state may be missing until
+    // the schema patch is applied (defaults to false / no state)
     const { data: user, error: userErr } = await sb
       .from("users")
-      .select("include_weekends")
+      .select("include_weekends, state")
       .eq("id", userId)
       .single();
     if (userErr || !user) {
@@ -41,6 +42,17 @@ export async function POST(req: NextRequest) {
       );
     }
     const includeWeekends = (user as { include_weekends?: boolean }).include_weekends === true;
+    const userState = typeof (user as { state?: unknown }).state === "string"
+      ? ((user as { state?: string }).state as string)
+      : "";
+
+    // holidays within the 4-week horizon for this user's state
+    const holidays = new Map<string, Holiday>();
+    for (let i = 0; i < 28; i++) {
+      const d = today.add({ days: i }).toString();
+      const h = isHoliday(d, userState);
+      if (h) holidays.set(d, h);
+    }
 
     // all tasks (past todo tasks are the ones to move; future ones occupy gaps)
     const { data: rawTasks, error: tasksErr } = await sb
@@ -81,7 +93,7 @@ export async function POST(req: NextRequest) {
     );
     const nowDt = nowInKl();
     const nowMin = nowDt.hour * 60 + nowDt.minute;
-    const moved = reschedule(tasks, gaps, today, nowMin, includeWeekends);
+    const moved = reschedule(tasks, gaps, today, nowMin, includeWeekends, holidays);
 
     // persist only the tasks that actually changed date/start/end
     const changed = moved.filter((t) => {

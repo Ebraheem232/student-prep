@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
 import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
+import { STATES } from "@/lib/holidays";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,7 +31,7 @@ export async function GET(
   try {
     const { data, error } = await getSupabase()
       .from("users")
-      .select("id, name, email, uni, year, major, target_role, weekly_hours, level, include_weekends")
+      .select("id, name, email, uni, year, major, target_role, weekly_hours, level, include_weekends, state")
       .eq("id", session.id)
       .single();
     if (error || !data) {
@@ -39,10 +40,11 @@ export async function GET(
         { status: 404, headers: NO_STORE },
       );
     }
-    // include_weekends is undefined until the schema patch is applied
+    // include_weekends/state are undefined until the schema patch is applied
     const withFlag = {
       ...data,
       include_weekends: (data as { include_weekends?: boolean }).include_weekends === true,
+      state: typeof (data as { state?: unknown }).state === "string" ? (data as { state: string }).state : "",
     };
     return NextResponse.json(withFlag, { headers: NO_STORE });
   } catch (e) {
@@ -87,6 +89,7 @@ export async function PATCH(
     target_role: string;
     weekly_hours: number;
     include_weekends: boolean;
+    state: string | null;
   }> = {};
 
   if (typeof body.name === "string") {
@@ -155,6 +158,20 @@ export async function PATCH(
   if (typeof body.include_weekends === "boolean") {
     updates.include_weekends = body.include_weekends;
   }
+  if (body.state !== undefined) {
+    if (body.state === null || body.state === "") {
+      updates.state = null; // "Not set"
+    } else if (typeof body.state === "string") {
+      const st = body.state.trim();
+      if (!(STATES as readonly string[]).includes(st)) {
+        return NextResponse.json(
+          { error: "State must be a Malaysian state or empty" },
+          { status: 400, headers: NO_STORE },
+        );
+      }
+      updates.state = st;
+    }
+  }
 
   if (Object.keys(updates).length === 0) {
     return NextResponse.json(
@@ -168,7 +185,7 @@ export async function PATCH(
       .from("users")
       .update(updates)
       .eq("id", userId)
-      .select("id, name, uni, year, major, target_role, weekly_hours, level, include_weekends")
+      .select("id, name, uni, year, major, target_role, weekly_hours, level, include_weekends, state")
       .single();
 
     if (error || !data) {

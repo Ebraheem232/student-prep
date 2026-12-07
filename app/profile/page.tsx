@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearSession, getUserId, setUserName } from "@/lib/session";
 import { YEAR_MIN, YEAR_MAX, NAME_MAX, UNI_MAX, MAJOR_MAX } from "@/lib/constants";
+import { STATES } from "@/lib/holidays";
 
 const YEARS = Array.from({ length: YEAR_MAX - YEAR_MIN + 1 }, (_, i) => YEAR_MIN + i);
 
@@ -39,6 +40,7 @@ interface ProfileData {
   target_role: string;
   weekly_hours: string;
   include_weekends: boolean;
+  state: string;
 }
 
 const inputClass =
@@ -96,6 +98,7 @@ export default function ProfilePage() {
           target_role: data.target_role ?? "",
           weekly_hours: data.weekly_hours ? String(data.weekly_hours) : "",
           include_weekends: data.include_weekends === true,
+          state: typeof data.state === "string" ? data.state : "",
         };
         setForm(loaded);
         setOriginal(loaded);
@@ -135,6 +138,7 @@ export default function ProfilePage() {
           target_role: form.target_role,
           weekly_hours: form.weekly_hours === "" ? undefined : Number(form.weekly_hours),
           include_weekends: form.include_weekends,
+          state: form.state === "" ? null : form.state,
         }),
       });
       const data = await res.json();
@@ -149,12 +153,13 @@ export default function ProfilePage() {
         // localStorage unavailable
       }
       setSaved(true);
-      // role, weekly hours or weekend setting changed -> plan should be regenerated
+      // role, weekly hours, weekend or state changed -> plan should be regenerated
       if (
         original &&
         (original.target_role !== form.target_role ||
           original.weekly_hours !== form.weekly_hours ||
-          original.include_weekends !== form.include_weekends)
+          original.include_weekends !== form.include_weekends ||
+          original.state !== form.state)
       ) {
         setNeedsRegen(true);
       }
@@ -331,13 +336,37 @@ export default function ProfilePage() {
               />
             </div>
 
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="p-state" className="mb-1.5 block text-sm font-medium text-ink">
+                  State (for public holidays)
+                </label>
+                <select
+                  id="p-state"
+                  value={form.state}
+                  onChange={(e) => update("state", e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Not set</option>
+                  {STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted">
+                  Used to work out your state&apos;s public holidays.
+                </p>
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3">
               <div>
                 <label htmlFor="p-weekends" className="text-sm font-medium text-ink">
-                  Include weekends
+                  Include weekends &amp; public holidays
                 </label>
                 <p className="mt-0.5 text-xs text-muted">
-                  Let the plan use Saturday and Sunday free time too.
+                  Let the plan use Saturday, Sunday and public-holiday free time too.
                 </p>
               </div>
               <button

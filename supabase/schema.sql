@@ -21,6 +21,9 @@ create table if not exists users (
 -- weekend toggle added post-launch; idempotent for existing deployments
 alter table users add column if not exists include_weekends boolean not null default false;
 
+-- state (for public holidays by Malaysian state); idempotent
+alter table users add column if not exists state text;
+
 -- email is unique, but /api/users upserts on it (on conflict do update) instead of failing
 create unique index if not exists users_email_key on users (email);
 

@@ -9,6 +9,7 @@ import CalendarButton from "@/components/CalendarButton";
 import { formatDay } from "@/lib/dateFormat";
 import { formatDuration } from "@/lib/duration";
 import { computePartLabels } from "@/lib/partLabels";
+import { isHoliday } from "@/lib/holidays";
 
 interface Task {
   id: string;
@@ -55,6 +56,8 @@ export default function Dashboard() {
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
+  // user's state, for public-holiday tags in Upcoming
+  const [userState, setUserState] = useState<string>("");
 
   const partLabels = useMemo(
     () =>
@@ -91,6 +94,7 @@ export default function Dashboard() {
           const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
             r.ok ? r.json() : null,
           );
+          if (typeof prof?.state === "string") setUserState(prof.state);
           const weeklyHours = prof?.weekly_hours;
           if (!weeklyHours || !tasks.length) return;
           const totalHours = tasks.reduce(
@@ -653,10 +657,17 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
-                {upcomingByDay.map(({ date, items }) => (
+                {upcomingByDay.map(({ date, items }) => {
+                  const holiday = isHoliday(date, userState);
+                  return (
                   <div key={date} className="min-w-0 rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    <h3 className="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
                       {formatDay(date)}
+                      {holiday && (
+                        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-strong dark:bg-accent-strong/20 dark:text-accent">
+                          Public holiday
+                        </span>
+                      )}
                     </h3>
                     <ul className="mt-2 min-w-0 space-y-2 overflow-hidden">
                       {items.map((t) => (
@@ -679,7 +690,8 @@ export default function Dashboard() {
                       ))}
                     </ul>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

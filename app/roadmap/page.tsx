@@ -9,6 +9,7 @@ import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
 import { formatDay, formatWeekRange } from "@/lib/dateFormat";
 import { formatDuration } from "@/lib/duration";
+import { isHoliday } from "@/lib/holidays";
 
 
 
@@ -71,6 +72,8 @@ export default function Roadmap() {
   const today = useMemo(() => klToday(), []);
 
   const [spreadNote, setSpreadNote] = useState<string | null>(null);
+  // user's state, for public-holiday tags on day headers
+  const [userState, setUserState] = useState<string>("");
 
   useEffect(() => {
     // H3 follow-up: weekly-hours explanation (content vs the user's choice)
@@ -81,6 +84,7 @@ export default function Roadmap() {
         const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
           r.ok ? r.json() : null,
         );
+        if (typeof prof?.state === "string") setUserState(prof.state);
         const weeklyHours = prof?.weekly_hours;
         if (!weeklyHours) return;
         const tasksRes = await fetch("/api/tasks");
@@ -309,10 +313,16 @@ export default function Roadmap() {
                     {days.map((date) => {
                       const dayTasks = byDay.get(date)!;
                       const dayHours = dayTasks.reduce((s, t) => s + t.effective_hours, 0);
+                      const holiday = isHoliday(date, userState);
                       return (
                         <div key={date}>
                           <h3 className="flex items-baseline gap-2 border-b border-line bg-background/50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:px-5">
                             {formatDay(date)}
+                            {holiday && (
+                              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-strong dark:bg-accent-strong/20 dark:text-accent">
+                                Public holiday · {holiday.name}
+                              </span>
+                            )}
                             <span className="font-normal normal-case tracking-normal">
                               {dayHours.toFixed(1)}h
                             </span>

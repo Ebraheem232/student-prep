@@ -1,5 +1,6 @@
 import { ExistingTask, Gap, Resource, ResourceType, ScheduledTask } from "./types";
 import { todayInKl } from "./timezone";
+import { Holiday } from "./holidays";
 import { Temporal } from "@js-temporal/polyfill";
 
 /** lab = base*1.5, video = base*1.25, else base. */
@@ -19,8 +20,21 @@ interface DayGap {
   gaps: Gap[];
 }
 
-/** Map recurring weekly gaps onto concrete dates starting from startDate (inclusive). */
-function daysFromGaps(gaps: Gap[], startDate: Temporal.PlainDate): DayGap[] {
+/** Full-day free gap used for public holidays (08:00-22:00). */
+const HOLIDAY_GAP: Gap = { day: -1, start: "08:00", end: "22:00", minutes: 14 * 60 };
+
+/**
+ * Map recurring weekly gaps onto concrete dates starting from startDate
+ * (inclusive). Holidays (when used) override the weekday pattern: the whole
+ * day 08:00-22:00 is free. When `useHolidays` is false, holiday dates get NO
+ * gaps at all (nothing is scheduled on them).
+ */
+function daysFromGaps(
+  gaps: Gap[],
+  startDate: Temporal.PlainDate,
+  holidays: Map<string, Holiday> = new Map(),
+  useHolidays = false,
+): DayGap[] {
   const byDay = new Map<number, Gap[]>();
   for (const g of gaps) {
     const list = byDay.get(g.day) ?? [];
@@ -30,6 +44,11 @@ function daysFromGaps(gaps: Gap[], startDate: Temporal.PlainDate): DayGap[] {
   const days: DayGap[] = [];
   for (let i = 0; i < PLAN_HORIZON_DAYS; i++) {
     const date = startDate.add({ days: i });
+    const holiday = holidays.get(date.toString());
+    if (holiday) {
+      days.push({ date, gaps: useHolidays ? [HOLIDAY_GAP] : [] });
+      continue;
+    }
     const dayIdx = (date.dayOfWeek - 1) as number;
     days.push({ date, gaps: byDay.get(dayIdx) ?? [] });
   }
@@ -68,6 +87,10 @@ export function schedule(
   /** When true the weekly hours may also be placed on Saturday and Sunday.
    *  Default false: weekend free time is never used. */
   includeWeekends?: boolean,
+  /** Public holidays by ISO date. With includeWeekends (the "Include
+   *  weekends & public holidays" toggle) ON, a holiday's whole day is free;
+   *  with it OFF, nothing is scheduled on a holiday. */
+  holidays: Map<string, Holiday> = new Map(),
 ): ScheduledTask[] {
   const usableGaps = includeWeekends ? gaps : gaps.filter((g) => g.day <= 4);
   const pool = resources
@@ -110,7 +133,7 @@ export function schedule(
   /** Max hours a single resource may take in one week when others are unfinished. */
   const MAX_HOURS_PER_RESOURCE_PER_WEEK = 4;
 
-  const days = daysFromGaps(usableGaps, startDate);
+  const days = daysFromGaps(usableGaps, startDate, holidays, includeWeekends === true);
   // weekly consumption keyed by ISO week start (Monday) date string;
   // pre-loaded with hours already completed this week so the cap counts them
   const weeklyConsumed = new Map<string, number>(doneHoursByWeek);
@@ -252,6 +275,8 @@ export function reschedule(
   nowMin?: number,
   /** When true missed tasks may be moved into Saturday/Sunday gaps too. */
   includeWeekends?: boolean,
+  /** Public holidays by ISO date: used only when includeWeekends is true. */
+  holidays: Map<string, Holiday> = new Map(),
 ): ExistingTask[] {
   const todayStr = today.toString();
   const isMissed = (t: ExistingTask) =>
@@ -268,7 +293,7 @@ export function reschedule(
   if (pastTodo.length === 0) return tasks;
 
   const usableGaps2 = includeWeekends ? gaps : gaps.filter((g) => g.day <= 4);
-  const days = daysFromGaps(usableGaps2, today);
+  const days = daysFromGaps(usableGaps2, today, holidays, includeWeekends === true);
   // occupied intervals per date (from existing future tasks), to avoid double-booking
   const taken = new Map<string, [number, number][]>();
   for (const t of upcoming) {

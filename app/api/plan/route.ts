@@ -4,6 +4,7 @@ import { getSessionUser, unauthorized } from "@/lib/sessionUser";
 import { computeGaps } from "@/lib/gaps";
 import { checkIpHourly } from "@/lib/globalLimits";
 import { schedule, effectiveHours } from "@/lib/schedule";
+import { isHoliday, Holiday } from "@/lib/holidays";
 import { todayInKl, nowInKl } from "@/lib/timezone";
 import { Temporal } from "@js-temporal/polyfill";
 import { BusySlot, Resource, ScheduledTask } from "@/lib/types";
@@ -41,10 +42,10 @@ export async function POST(req: NextRequest) {
     const sb = getSupabase();
     const today = todayInKl();
 
-    // user; include_weekends may be missing until the schema patch is applied
+    // user; include_weekends/state may be missing until the schema patch is applied
     const { data: user, error: userErr } = await sb
       .from("users")
-      .select("id, weekly_hours, target_role, include_weekends")
+      .select("id, weekly_hours, target_role, include_weekends, state")
       .eq("id", userId)
       .single();
     if (userErr || !user) {
@@ -54,6 +55,17 @@ export async function POST(req: NextRequest) {
       );
     }
     const includeWeekends = user.include_weekends === true;
+    const userState = typeof (user as { state?: unknown }).state === "string"
+      ? ((user as { state?: string }).state as string)
+      : "";
+
+    // holidays within the 4-week horizon for this user's state
+    const holidays = new Map<string, Holiday>();
+    for (let i = 0; i < 28; i++) {
+      const d = today.add({ days: i }).toString();
+      const h = isHoliday(d, userState);
+      if (h) holidays.set(d, h);
+    }
 
     // plan generation limit: 10 per user per hour (M6)
     if (!checkIpHourly("plan-user", userId, 10)) {
@@ -172,6 +184,7 @@ export async function POST(req: NextRequest) {
       doneHoursByWeek,
       nowMin,
       includeWeekends,
+      holidays,
     );
     const tasks = scheduled.filter((t) => !overlapsKept(t, kept));
 
