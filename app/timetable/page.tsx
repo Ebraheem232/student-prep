@@ -78,7 +78,7 @@ function slotsFromGrid(grid: boolean[][]): Slot[] {
 export default function Timetable() {
   const router = useRouter();
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [view, setView] = useState<"list" | "grid">("grid");
+  const [view, setView] = useState<"list" | "grid">(typeof window !== "undefined" && window.innerWidth < 640 ? "list" : "grid");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -856,14 +856,14 @@ export default function Timetable() {
             </div>
             {/* hour rows (background grid + click targets) */}
             {Array.from({ length: HOUR_ROWS }, (_, h) => (
-              <div key={h} className="flex border-b border-line/60" style={{ height: HOUR_PX }}>
+              <div key={h} className="flex border-b border-line/30" style={{ height: HOUR_PX }}>
                 <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-line bg-card pr-1 pt-0.5 text-right text-xs text-muted">
                   {fromMin(GRID_START + h * 60)}
                 </div>
                 {DAYS.map((_, d) => (
                   <div
                     key={d}
-                    className="relative flex-1 cursor-pointer border-l border-line/60 bg-card transition-colors duration-150 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
+                    className="relative flex-1 cursor-pointer border-l border-line/30 bg-card transition-colors duration-150 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       // toggle the half-hour cell containing the click
@@ -900,15 +900,17 @@ export default function Timetable() {
                   }}
                   title={`${slot.start}–${slot.end}${slot.label ? ` · ${slot.label}` : ""}`}
                 >
-                  {height >= 44 && (
+                  {slot.label && height >= 44 && (
                     <span className="block truncate">
-                      {slot.label ?? `${slot.start}–${slot.end}`}
+                      {slot.label}
                     </span>
                   )}
-                  {height >= 60 && (
+                  {slot.label && height >= 60 ? (
                     <span className="block truncate font-normal opacity-80">
                       {slot.start}–{slot.end}
                     </span>
+                  ) : (
+                    <span className="block truncate">{slot.start}–{slot.end}</span>
                   )}
                 </div>
               );
