@@ -53,9 +53,9 @@ describe("lockout logic", () => {
   });
 
   it("lockUntil is 15 minutes after the given time", () => {
-    const now = new Date("2026-12-07T10:00:00Z");
+    const now = new Date("2030-12-07T10:00:00Z");
     const until = lockUntil(now);
-    expect(until).toBe("2026-12-07T10:15:00.000Z");
+    expect(until).toBe("2030-12-07T10:15:00.000Z");
     expect(isLocked(until)).toBe(true);
   });
 });

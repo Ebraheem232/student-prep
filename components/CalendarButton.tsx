@@ -24,7 +24,7 @@ export default function CalendarButton({ disabled, onDownload }: CalendarButtonP
       <button
         onClick={() => onDownload("week")}
         disabled={disabled}
-        className="inline-flex h-11 items-center rounded-l-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+        className="inline-flex h-11 items-center rounded-l-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
       >
         Add to calendar
       </button>
@@ -34,7 +34,7 @@ export default function CalendarButton({ disabled, onDownload }: CalendarButtonP
         aria-haspopup="menu"
         aria-label="Calendar export options"
         disabled={disabled}
-        className="inline-flex h-11 w-9 items-center justify-center rounded-r-xl border border-l-0 border-line text-muted transition-colors duration-150 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
+        className="inline-flex h-11 w-9 items-center justify-center rounded-r-xl border border-l-0 border-line text-muted transition-colors duration-150 hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />

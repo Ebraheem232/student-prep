@@ -7,24 +7,9 @@ import { groupByWeek, RoadmapTask } from "@/lib/roadmap";
 import { computePartLabels } from "@/lib/partLabels";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
+import { formatDay, formatWeekRange } from "@/lib/dateFormat";
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return `${DAY_LABELS[dt.getUTCDay()]} ${d}/${m}`;
-}
-
-function formatWeek(weekStart: string): string {
-  const [y, m, d] = weekStart.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, d));
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 6);
-  const fmt = (dt: Date) =>
-    `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}`;
-  return `Week of ${fmt(start)} – ${fmt(end)}`;
-}
 
 /** "Today" in Asia/Kuala_Lumpur (client side). */
 function klToday(): string {
@@ -182,7 +167,7 @@ export default function Roadmap() {
           <button
             onClick={toggleExpandAll}
             aria-pressed={expandAll}
-            className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:text-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:text-accent"
           >
             {expandAll ? "Collapse all" : "Expand all"}
           </button>
@@ -194,7 +179,7 @@ export default function Roadmap() {
           <p className="text-sm text-muted">No plan yet.</p>
           <Link
             href="/timetable"
-            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
           >
             Build my plan
           </Link>
@@ -231,7 +216,7 @@ export default function Roadmap() {
                 key={w.weekStart}
                 className={`rounded-2xl border shadow-sm dark:shadow-none ${
                   isCurrent
-                    ? "border-indigo-300 bg-card dark:border-indigo-700"
+                    ? "border-accent bg-card dark:border-accent-strong"
                     : "border-line bg-card"
                 }`}
               >
@@ -246,14 +231,14 @@ export default function Roadmap() {
                     <span
                       className={`text-xs font-bold uppercase tracking-wide ${
                         isCurrent
-                          ? "rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300"
+                          ? "rounded-full bg-accent-soft px-2 py-0.5 text-accent-strong dark:bg-accent-soft dark:text-accent"
                           : "hidden"
                       }`}
                     >
                       This week
                     </span>
                     <span className="text-base font-semibold text-ink">
-                      {formatWeek(w.weekStart)}
+                      {formatWeekRange(w.weekStart)}
                     </span>
                   </span>
                   <span className="text-sm text-muted">
@@ -270,7 +255,7 @@ export default function Roadmap() {
                     aria-label={`Week of ${w.weekStart} progress`}
                   >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-200 dark:from-indigo-400 dark:to-sky-400"
+                      className="h-full rounded-full bg-accent-strong transition-all duration-200 dark:bg-accent"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -289,7 +274,7 @@ export default function Roadmap() {
                       return (
                         <div key={date}>
                           <h3 className="flex items-baseline gap-2 border-b border-line bg-background/50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted sm:px-5">
-                            {formatDate(date)}
+                            {formatDay(date)}
                             <span className="font-normal normal-case tracking-normal">
                               {dayHours.toFixed(1)}h
                             </span>
@@ -312,17 +297,17 @@ export default function Roadmap() {
                                     className={`text-sm underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
                                       t.status === "done"
                                         ? "text-muted line-through"
-                                        : "text-indigo-700 dark:text-indigo-400"
+                                        : "text-accent-strong dark:text-accent"
                                     }`}
                                   >
                                     {t.title}
                                   </a>
                                   {part && (
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                                    <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium text-ink dark:bg-line/40 dark:text-ink">
                                       {part}
                                     </span>
                                   )}
-                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                                  <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium capitalize text-ink dark:bg-line/40 dark:text-ink">
                                     {t.type}
                                   </span>
                                   <span className="text-xs text-muted">{t.effective_hours}h</span>

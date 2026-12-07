@@ -12,9 +12,9 @@ export default function LogoMark({ className = "h-6 w-6" }: { className?: string
         width="20"
         height="18"
         rx="3"
-        className="fill-indigo-600 dark:fill-indigo-400"
+        className="fill-accent-strong dark:fill-accent"
       />
-      <rect x="2" y="4" width="20" height="5" rx="3" className="fill-indigo-800 dark:fill-indigo-600" />
+      <rect x="2" y="4" width="20" height="5" rx="3" className="fill-accent-strong dark:fill-accent" opacity="0.75" />
       <path
         d="M8 15.5l2.5 2.5 5-5"
         stroke="white"

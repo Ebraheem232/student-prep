@@ -76,7 +76,7 @@ export default function Navbar() {
                   href={l.href}
                   className={`rounded-lg px-3 py-2 transition-colors duration-150 ${
                     pathname === l.href
-                      ? "bg-indigo-50 font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"
+                      ? "bg-accent-soft font-semibold text-accent-strong dark:bg-accent-strong/10 dark:text-accent"
                       : "text-muted hover:bg-card hover:text-ink"
                   }`}
                 >
@@ -133,7 +133,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   href="/onboarding"
-                  className="min-h-11 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                  className="min-h-11 rounded-xl bg-accent-strong px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
                 >
                   Sign up
                 </Link>
@@ -159,7 +159,7 @@ export default function Navbar() {
                   href={t.href}
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                    active ? "text-indigo-600 dark:text-indigo-400" : "text-muted"
+                    active ? "text-accent-strong dark:text-accent" : "text-muted"
                   }`}
                 >
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

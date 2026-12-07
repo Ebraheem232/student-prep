@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clearSession, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
+import { formatDay } from "@/lib/dateFormat";
 import { computePartLabels } from "@/lib/partLabels";
 
 interface Task {
@@ -30,13 +31,7 @@ interface Progress {
   next_level_hint: string | null;
 }
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return `${DAY_LABELS[dt.getUTCDay()]} ${d}/${m}`;
-}
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -209,6 +204,10 @@ export default function Dashboard() {
   const pct = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
 
   const todayTasks = today ? tasks.filter((t) => t.date === today) : [];
+  // first not-done session from today onward, for the 0-progress Next-up card
+  const nextTask = tasks
+    .filter((t) => t.status === "todo" && (!today || t.date >= today))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))[0] ?? null;
   const upcomingStart = today ? addDays(today, 1) : "";
   const upcomingEnd = today ? addDays(today, 7) : "";
   const upcoming = tasks.filter((t) => t.date >= upcomingStart && t.date <= upcomingEnd);
@@ -302,14 +301,14 @@ export default function Dashboard() {
           <button
             onClick={regenerate}
             disabled={busy !== null}
-            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
           >
             {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
           </button>
           <button
             onClick={emailPlan}
             disabled={busy !== null}
-            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
           >
             {busy === "email" ? "Sending…" : "Email my plan"}
           </button>
@@ -345,7 +344,7 @@ export default function Dashboard() {
           <p className="mt-4 text-sm text-muted">No plan yet — start by painting your timetable.</p>
           <Link
             href="/timetable"
-            className="mt-4 inline-flex h-11 items-center rounded-xl bg-indigo-600 px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="mt-4 inline-flex h-11 items-center rounded-xl bg-accent-strong px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
           >
             Build my plan
           </Link>
@@ -356,12 +355,12 @@ export default function Dashboard() {
           <section>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-ink">
-                Today{today ? ` · ${formatDate(today)}` : ""}
+                Today{today ? ` · ${formatDay(today)}` : ""}
               </h2>
               <button
                 onClick={rescheduleMissed}
                 disabled={busy !== null}
-                className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-indigo-400"
+                className="inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:text-accent"
               >
                 {busy === "resched" ? "Rescheduling…" : "Reschedule missed tasks"}
               </button>
@@ -371,7 +370,7 @@ export default function Dashboard() {
                 <p>Nothing scheduled today. Enjoy the break.</p>
                 <Link
                   href="/roadmap"
-                  className="mt-3 inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+                  className="mt-3 inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
                 >
                   See the roadmap
                 </Link>
@@ -391,11 +390,11 @@ export default function Dashboard() {
                     <div className="rounded-2xl border border-line bg-card p-4 shadow-sm transition-colors duration-150 dark:shadow-none">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-sm text-muted">{t.start}–{t.end}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                        <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium capitalize text-ink dark:bg-line/40 dark:text-ink">
                           {t.type}
                         </span>
                         {partLabels.partOf.get(t.id) && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                          <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium text-ink dark:bg-line/40 dark:text-ink">
                             {partLabels.partOf.get(t.id)}
                           </span>
                         )}
@@ -405,7 +404,7 @@ export default function Dashboard() {
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`${t.title} (opens in a new tab)`}
-                          className="ml-auto rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-indigo-600 dark:hover:text-indigo-400"
+                          className="ml-auto rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-accent-strong dark:hover:text-accent"
                         >
                           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                             <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" strokeLinecap="round" strokeLinejoin="round" />
@@ -420,7 +419,7 @@ export default function Dashboard() {
                           className={`text-sm font-medium underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
                             t.status === "done"
                               ? "text-muted line-through"
-                              : "text-indigo-700 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300"
+                              : "text-accent-strong hover:text-accent-strong dark:text-accent dark:hover:text-accent"
                           }`}
                         >
                           {t.title}
@@ -429,20 +428,25 @@ export default function Dashboard() {
                           onClick={() => toggleDone(t)}
                           className={`ml-auto inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-colors duration-150 ${
                             t.status === "done"
-                              ? "border border-line text-muted hover:border-emerald-400 hover:text-emerald-600 dark:hover:border-emerald-700 dark:hover:text-emerald-400"
-                              : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                              ? "border border-emerald-400 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:border-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
+                              : "border border-line text-ink hover:border-accent hover:text-accent-strong dark:hover:border-accent dark:hover:text-accent"
                           }`}
                           aria-label={t.status === "done" ? `Undo ${t.title}` : `Mark ${t.title} done`}
                         >
                           {t.status === "done" ? (
                             <>
-                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                                <path d="M3 12a9 9 0 1018 0 9 9 0 00-18 0M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                                <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
-                              Undo
+                              Done · Undo
                             </>
                           ) : (
-                            "Mark done"
+                            <>
+                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                                <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              Mark done
+                            </>
                           )}
                         </button>
                       </div>
@@ -453,11 +457,31 @@ export default function Dashboard() {
             )}
           </section>
 
-          {/* 2. readiness */}
+          {/* 2. readiness: Next-up card before the first done task, bar after */}
+          {doneHours === 0 && nextTask ? (
+            <section className="rounded-2xl border border-accent bg-accent-soft p-5 shadow-sm dark:shadow-none">
+              <h2 className="text-base font-semibold text-ink">Next up</h2>
+              <p className="mt-2 text-sm text-muted">
+                Your first session:{" "}
+                <span className="font-medium text-ink">
+                  {formatDay(nextTask.date)} {nextTask.start}–{nextTask.end} ·{" "}
+                  {nextTask.title} ({nextTask.effective_hours}h)
+                </span>
+              </p>
+              <a
+                href={nextTask.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex h-11 items-center rounded-xl bg-accent-strong px-5 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong dark:bg-accent-strong"
+              >
+                Start now
+              </a>
+            </section>
+          ) : (
           <section className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
             <div className="flex items-baseline justify-between">
               <h2 className="text-base font-semibold text-ink">Career readiness</h2>
-              <span className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{pct}% ready</span>
+              <span className="text-sm font-semibold text-accent-strong dark:text-accent">{pct}% ready</span>
             </div>
             <div
               className="mt-3 h-3.5 w-full overflow-hidden rounded-full bg-line"
@@ -468,7 +492,7 @@ export default function Dashboard() {
               aria-label="Career readiness progress"
             >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-all duration-200 dark:from-indigo-400 dark:to-sky-400"
+                className="h-full rounded-full bg-accent-strong transition-all duration-200 dark:bg-accent"
                 style={{ width: `${pct}%` }}
               />
             </div>
@@ -476,9 +500,10 @@ export default function Dashboard() {
               {doneHours.toFixed(1)} of {totalHours.toFixed(1)} hours done across your 4-week plan.
             </p>
             {spreadNote && (
-              <p className="mt-2 text-xs text-muted">{spreadNote}</p>
+              <p className="mt-2 text-[13px] text-muted">{spreadNote}</p>
             )}
           </section>
+          )}
 
           {/* 4. upcoming */}
           <section>
@@ -492,7 +517,7 @@ export default function Dashboard() {
                 {upcomingByDay.map(({ date, items }) => (
                   <div key={date} className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-                      {formatDate(date)}
+                      {formatDay(date)}
                     </h3>
                     <ul className="mt-2 space-y-2">
                       {items.map((t) => (
@@ -505,7 +530,7 @@ export default function Dashboard() {
                             className={`text-sm underline decoration-transparent transition-colors duration-150 hover:decoration-current ${
                               t.status === "done"
                                 ? "text-muted line-through"
-                                : "text-indigo-700 dark:text-indigo-400"
+                                : "text-accent-strong dark:text-accent"
                             }`}
                           >
                             {t.title}
@@ -530,7 +555,7 @@ export default function Dashboard() {
                     progress.level === "advanced"
                       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300"
                       : progress.level === "intermediate"
-                        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300"
+                        ? "bg-accent-soft text-accent-strong dark:bg-accent-soft dark:text-accent"
                         : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
                   }`}
                 >
@@ -538,9 +563,17 @@ export default function Dashboard() {
                 </span>
               </div>
               {progress.attempts === 0 ? (
-                <p className="mt-4 text-sm text-muted">
-                  Try the AI coach to get your first score.
-                </p>
+                <>
+                  <p className="mt-4 text-sm text-muted">
+                    Try your first scenario — takes 3 minutes.
+                  </p>
+                  <Link
+                    href="/coach"
+                    className="mt-4 inline-flex h-11 items-center rounded-xl bg-accent-strong px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong dark:bg-accent-strong"
+                  >
+                    Start my first scenario
+                  </Link>
+                </>
               ) : (
                 <>
                   <p className="mt-2 text-sm text-ink">
@@ -567,12 +600,14 @@ export default function Dashboard() {
               {progress.next_level_hint && (
                 <p className="mt-3 text-xs text-muted">{progress.next_level_hint}</p>
               )}
-              <Link
-                href="/coach"
-                className="mt-4 inline-flex h-11 items-center rounded-xl border border-indigo-300 px-4 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
-              >
-                Practise with the AI coach
-              </Link>
+              {progress.attempts > 0 && (
+                <Link
+                  href="/coach"
+                  className="mt-4 inline-flex h-11 items-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
+                >
+                  Practise with the AI coach
+                </Link>
+              )}
             </section>
           )}
         </>

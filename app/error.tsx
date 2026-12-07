@@ -24,13 +24,13 @@ export default function Error({
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <button
           onClick={reset}
-          className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          className="min-h-11 rounded-xl bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
         >
           Try again
         </button>
         <Link
           href="/"
-          className="min-h-11 rounded-xl border border-line px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+          className="min-h-11 rounded-xl border border-line px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
         >
           Back to home
         </Link>

@@ -15,6 +15,11 @@ const config: Config = {
         ink: "var(--text)",
         muted: "var(--muted)",
         line: "var(--border)",
+        accent: {
+          DEFAULT: "var(--accent)",
+          strong: "var(--accent-strong)",
+          soft: "var(--accent-soft)",
+        },
       },
     },
   },

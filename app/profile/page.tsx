@@ -41,7 +41,7 @@ interface ProfileData {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
+  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -267,10 +267,10 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => update("target_role", r.id)}
                     aria-pressed={form.target_role === r.id}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    className={`flex min-h-11 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
                       form.target_role === r.id
-                        ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
-                        : "border-line bg-card text-ink hover:border-indigo-300 dark:hover:border-indigo-600"
+                        ? "border-accent bg-accent-soft text-accent-strong dark:border-accent dark:bg-accent-strong/10 dark:text-accent"
+                        : "border-line bg-card text-ink hover:border-accent dark:hover:border-accent-strong"
                     }`}
                   >
                     <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" aria-hidden="true">
@@ -302,7 +302,7 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent-strong px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
             >
               {saving ? "Saving…" : "Save profile"}
             </button>
@@ -323,7 +323,7 @@ export default function ProfilePage() {
           <button
             onClick={regenerate}
             disabled={saving}
-            className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-indigo-300 px-4 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+            className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
           >
             Regenerate my plan with the new settings
           </button>

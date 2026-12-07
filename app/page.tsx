@@ -1,5 +1,4 @@
 import Link from "next/link";
-import LogoMark from "@/components/LogoMark";
 
 export default function Home() {
   return (
@@ -14,55 +13,67 @@ export default function Home() {
             We find the gaps in your university timetable and fit a curated
             study plan — plus AI coaching for workplace soft skills.
           </p>
+          <p className="mt-2 text-sm font-medium text-muted">
+            Built for APU students — works with your APSpace timetable.
+          </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/onboarding"
-              className="inline-flex min-h-11 items-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:ring-indigo-400"
+              className="inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
             >
               Start now
             </Link>
             <a
               href="#how-it-works"
-              className="inline-flex min-h-11 items-center rounded-xl border border-line px-6 py-3 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+              className="inline-flex min-h-11 items-center rounded-xl border border-line px-6 py-3 text-sm font-semibold text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
             >
               See how it works
             </a>
           </div>
         </div>
 
-        {/* decorative mini-timetable */}
+        {/* hero preview: Today timeline (recreated from real components) */}
         <div aria-hidden="true" className="hidden md:block">
-          <div className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
-            <div className="mb-3 flex justify-between text-xs font-medium text-muted">
-              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
+          <div className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today · Mon 7 Dec</p>
+              <span className="text-sm font-semibold text-accent-strong dark:text-accent">23% ready</span>
             </div>
-            <div className="space-y-1.5">
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-line">
+              <div className="h-full rounded-full bg-accent-strong dark:bg-accent" style={{ width: "23%" }} />
+            </div>
+            <ol className="relative mt-4 space-y-3 border-l-2 border-line pl-5">
               {[
-                ["busy", "busy", "busy", "busy", "busy"],
-                ["busy", "busy", "busy", "busy", "busy"],
-                ["busy", "free", "busy", "free", "busy"],
-                ["free", "chip", "free", "free", "busy"],
-                ["free", "free", "busy", "free", "free"],
-                ["free", "free", "busy", "free", "free"],
-              ].map((row, i) => (
-                <div key={i} className="grid grid-cols-5 gap-1.5">
-                  {row.map((cell, j) => (
-                    <div
-                      key={j}
-                      className={
-                        cell === "busy"
-                          ? "h-5 rounded-md border border-rose-200 bg-rose-500/20 dark:border-rose-900"
-                          : cell === "chip"
-                            ? "flex h-5 items-center justify-center rounded-md border border-emerald-300 bg-emerald-100 text-[8px] font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                            : "h-5 rounded-md border border-emerald-200/60 bg-emerald-50/50 transition-colors duration-150 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
-                      }
-                    >
-                      {cell === "chip" ? "Learn SQL · 2h" : null}
+                { time: "08:00–10:00", title: "freeCodeCamp: JavaScript certification", part: "Part 1 of 2", done: true },
+                { time: "13:00–15:00", title: "Kaggle Learn: Intro to SQL", part: "2h", done: false },
+                { time: "15:30–16:30", title: "GitHub Skills: Introduction to GitHub", part: "Part 1 of 2", done: false },
+              ].map((t) => (
+                <li key={t.time} className="relative">
+                  <span
+                    className={`absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 ${
+                      t.done ? "border-emerald-500 bg-emerald-500" : "border-line bg-card"
+                    }`}
+                  />
+                  <div className="rounded-xl border border-line bg-background/60 p-3 dark:bg-background/40">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm text-muted">{t.time}</span>
+                      <span className="rounded-full bg-line/60 px-2 py-0.5 text-xs font-medium text-muted dark:bg-line/40">{t.part}</span>
                     </div>
-                  ))}
-                </div>
+                    <p className={`mt-1.5 text-sm font-medium ${t.done ? "text-muted line-through" : "text-ink"}`}>
+                      {t.title}
+                    </p>
+                    {!t.done && (
+                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-accent px-3 py-1.5 text-xs font-semibold text-accent-strong dark:text-accent">
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                          <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        Mark done
+                      </span>
+                    )}
+                  </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </div>
       </section>
@@ -78,7 +89,7 @@ export default function Home() {
               title: "Paint your timetable",
               body: "Tap the cells when you're in class. Everything else is your study time.",
               icon: (
-                <rect x="3" y="4" width="18" height="17" rx="2" strokeWidth="2" />
+                <path d="M4 6h16v14H4zM8 3v4M16 3v4M4 10h16" strokeLinecap="round" />
               ),
             },
             {
@@ -98,7 +109,7 @@ export default function Home() {
               key={s.title}
               className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-strong dark:text-accent">
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" aria-hidden="true">
                   {s.icon}
                 </svg>
@@ -107,6 +118,58 @@ export default function Home() {
               <p className="mt-2 text-sm text-muted">{s.body}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ---------- AI coach result preview ---------- */}
+      <section>
+        <div className="grid items-center gap-10 md:grid-cols-2">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-ink">
+              The AI coach tells you what recruiters would
+            </h2>
+            <p className="mt-3 max-w-md text-sm text-muted">
+              Write your reply to a real workplace scenario. Get an honest
+              1–10 score, specific feedback, and a professional rewrite you can
+              borrow from.
+            </p>
+            <Link
+              href="/onboarding"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-accent-strong px-5 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong"
+            >
+              Try your first scenario
+            </Link>
+          </div>
+          <div aria-hidden="true" className="rounded-2xl border border-line bg-card p-5 shadow-sm dark:shadow-none">
+            <div className="flex items-center gap-4">
+              <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-4 border-accent-strong text-accent-strong dark:border-accent dark:text-accent">
+                <span className="text-xl font-bold leading-none">9</span>
+                <span className="text-[10px] font-medium">/10</span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-ink">Tell me about yourself</p>
+                <p className="text-xs text-muted">Feedback</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              Strong present-past-future arc with a concrete internship and
+              specific technologies. Name the outcome of your API work to make
+              it memorable.
+            </p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-line p-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Your reply</h3>
+                <p className="mt-2 text-sm text-muted">“I study CS and did an internship…”</p>
+              </div>
+              <div className="rounded-xl border border-accent bg-accent-soft p-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-accent-strong dark:text-accent">Professional rewrite</h3>
+                <p className="mt-2 text-sm text-ink">
+                  “I’m a second-year CS student focused on backend development.
+                  Last summer I shipped REST APIs at a fintech startup…”
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -132,7 +195,11 @@ export default function Home() {
       {/* ---------- footer ---------- */}
       <footer className="border-t border-line pt-6 text-sm text-muted">
         <div className="flex items-center gap-2">
-          <LogoMark className="h-4 w-4" />
+          <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent-strong dark:text-accent" fill="none" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="18" rx="3" className="fill-accent-strong dark:fill-accent" />
+            <rect x="2" y="4" width="20" height="5" rx="3" className="fill-accent-strong dark:fill-accent" opacity="0.7" />
+            <path d="M8 15.5l2.5 2.5 5-5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span>Built with ILMUcode for ILMUcode: Jom Bina</span>
         </div>
       </footer>

@@ -14,6 +14,8 @@ const GRID_START = 8 * 60;
 const GRID_END = 22 * 60;
 const ROW_MIN = 30;
 const ROWS = (GRID_END - GRID_START) / ROW_MIN;
+const HOUR_PX = 48; // pixel height of one hour row in Grid view
+const HOUR_ROWS = (GRID_END - GRID_START) / 60;
 
 interface Slot {
   day: number;
@@ -75,7 +77,7 @@ function slotsFromGrid(grid: boolean[][]): Slot[] {
 export default function Timetable() {
   const router = useRouter();
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [view, setView] = useState<"list" | "grid">("grid");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -449,6 +451,21 @@ export default function Timetable() {
             Mark your classes and commitments — everything else is study time.
           </p>
         </div>
+        {/* legend */}
+        <div className="flex items-center gap-4 text-xs font-medium" aria-label="Grid legend">
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-slate-400 bg-slate-500/40 dark:border-slate-500 dark:bg-slate-500/30" aria-hidden="true" />
+            Class
+          </span>
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-emerald-300 bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-500/15" aria-hidden="true" />
+            Free
+          </span>
+          <span className="flex items-center gap-1.5 text-muted">
+            <span className="h-3 w-3 rounded-sm border border-accent bg-accent-soft dark:border-accent dark:bg-accent/25" aria-hidden="true" />
+            Study
+          </span>
+        </div>
         {/* view tabs */}
         <div
           className="flex rounded-xl border border-line bg-card p-1"
@@ -463,7 +480,7 @@ export default function Timetable() {
               onClick={() => setView(v)}
               className={`min-h-9 rounded-lg px-4 py-2 text-sm font-semibold capitalize transition-colors duration-150 ${
                 view === v
-                  ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                  ? "bg-accent-strong text-white dark:bg-accent-strong"
                   : "text-muted hover:text-ink"
               }`}
             >
@@ -497,7 +514,7 @@ export default function Timetable() {
         <button
           onClick={() => fileInput.current?.click()}
           disabled={parsing || loading}
-          className="inline-flex h-11 items-center rounded-xl border border-indigo-300 px-4 text-sm font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+          className="inline-flex h-11 items-center rounded-xl border border-accent px-4 text-sm font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
         >
           {parsing ? "Reading your timetable…" : "Upload timetable screenshot"}
         </button>
@@ -507,11 +524,11 @@ export default function Timetable() {
             setPasteOpen(true);
           }}
           disabled={parsing || loading}
-          className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+          className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-accent-strong dark:hover:text-accent"
         >
           Paste timetable text
         </button>
-        <p className="max-w-md text-xs text-muted">
+        <p className="max-w-md text-[13px] text-muted">
           Crop out your name and student ID first. Your image is sent to the AI
           to read the classes, is not stored, and is deleted right after. Pasted
           text is parsed on your device and never sent anywhere.
@@ -542,7 +559,7 @@ export default function Timetable() {
               onChange={(e) => setPasteText(e.target.value)}
               rows={10}
               placeholder={`Mon, 7 Dec\n08:30 AM (GMT+8) - 10:30 AM (GMT+8)\n11:00 AM (GMT+8) - 12:30 PM (GMT+8)\n\nTues, 8 Dec\n...`}
-              className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="mt-3 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 font-mono text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             />
             {pasteError && (
               <p role="alert" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
@@ -559,7 +576,7 @@ export default function Timetable() {
               <button
                 onClick={applyPastedText}
                 disabled={pasteText.trim().length === 0}
-                className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                className="min-h-11 rounded-xl bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
               >
                 Parse text
               </button>
@@ -599,7 +616,7 @@ export default function Timetable() {
                     step={300}
                     value={form.start}
                     onChange={(e) => setForm({ ...form, start: e.target.value })}
-                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                   />
                 </div>
                 <div>
@@ -612,7 +629,7 @@ export default function Timetable() {
                     step={300}
                     value={form.end}
                     onChange={(e) => setForm({ ...form, end: e.target.value })}
-                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                   />
                 </div>
               </div>
@@ -625,7 +642,7 @@ export default function Timetable() {
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   placeholder="SDM Lecture"
-                  className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 />
               </div>
               {formError && (
@@ -647,7 +664,7 @@ export default function Timetable() {
                 </button>
                 <button
                   onClick={submitForm}
-                  className="min-h-11 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                  className="min-h-11 rounded-xl bg-accent-strong px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
                 >
                   {form.editingIndex === null ? "Add class" : "Save changes"}
                 </button>
@@ -683,13 +700,13 @@ export default function Timetable() {
             <div className="mt-5 flex flex-col gap-2">
               <button
                 onClick={() => commitImport(importDialog.incoming, "replace", importDialog.source)}
-                className="inline-flex h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+                className="inline-flex h-11 items-center justify-center rounded-xl bg-accent-strong px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
               >
                 Replace all
               </button>
               <button
                 onClick={() => commitImport(importDialog.incoming, "add", importDialog.source)}
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent hover:text-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:hover:border-accent-strong dark:hover:text-accent"
               >
                 Add to my classes
               </button>
@@ -710,7 +727,7 @@ export default function Timetable() {
           <span className="text-sm text-ink">{undoState.label}</span>
           <button
             onClick={undo}
-            className="inline-flex h-9 items-center rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="inline-flex h-9 items-center rounded-lg bg-accent-strong px-3 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong dark:bg-accent-strong dark:hover:bg-accent-strong"
           >
             Undo
           </button>
@@ -746,7 +763,7 @@ export default function Timetable() {
                   <h2 className="text-base font-semibold text-ink">{DAY_FULL[di]}</h2>
                   <button
                     onClick={() => openAdd(di)}
-                    className="min-h-9 rounded-lg border border-indigo-300 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                    className="min-h-9 rounded-lg border border-accent px-3 py-2 text-xs font-semibold text-accent-strong transition-colors duration-150 hover:bg-accent-soft dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/10"
                   >
                     + Add class
                   </button>
@@ -782,7 +799,7 @@ export default function Timetable() {
                             <button
                               onClick={() => openEdit(s)}
                               aria-label={`Edit ${s.label ?? s.start + " class"}`}
-                              className="min-h-9 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:text-indigo-600 dark:hover:text-indigo-400"
+                              className="min-h-9 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:text-accent-strong dark:hover:text-accent"
                             >
                               Edit
                             </button>
@@ -823,48 +840,81 @@ export default function Timetable() {
           onPointerUp={cellUp}
           onPointerLeave={cellUp}
         >
-          <table className="select-none border-collapse text-xs">
-            <thead className="sticky top-0 z-20">
-              <tr>
-                <th className="sticky left-0 z-30 border-b border-r border-line bg-card px-2 py-2.5 font-medium text-muted" />
-                {DAYS.map((d) => (
-                  <th
-                    key={d}
-                    className="border-b border-l border-line bg-card px-3 py-2.5 font-semibold text-ink"
-                  >
-                    {d}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: ROWS }, (_, r) => (
-                <tr key={r}>
-                  <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-line bg-card px-2 py-1 text-right text-muted">
-                    {fromMin(GRID_START + r * ROW_MIN)}
-                  </td>
-                  {DAYS.map((_, d) => (
-                    <td
-                      key={d}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        cellDown(d, r);
-                      }}
-                      onPointerEnter={() => cellEnter(d, r)}
-                      className={`h-6 w-12 cursor-pointer border-b border-l border-line/50 transition-colors duration-150 ${
-                        grid[d][r]
-                          ? "border-rose-300 bg-rose-500/20 dark:border-rose-800"
-                          : "bg-card hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
-                      }`}
-                      aria-label={`${DAYS[d]} ${fromMin(GRID_START + r * ROW_MIN)} ${
-                        grid[d][r] ? "busy" : "free"
-                      }`}
-                    />
-                  ))}
-                </tr>
+          <div className="relative select-none">
+            {/* time gutter + day columns */}
+            <div className="sticky top-0 z-20 flex border-b border-line bg-card">
+              <div className="sticky left-0 z-30 w-14 shrink-0 border-r border-line bg-card py-2 text-center text-xs font-medium text-muted">
+                Time
+              </div>
+              {DAYS.map((d) => (
+                <div
+                  key={d}
+                  className="flex-1 border-l border-line py-2 text-center text-xs font-semibold text-ink"
+                >
+                  {d}
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+            {/* hour rows (background grid + click targets) */}
+            {Array.from({ length: HOUR_ROWS }, (_, h) => (
+              <div key={h} className="flex border-b border-line/60" style={{ height: HOUR_PX }}>
+                <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-line bg-card pr-1 pt-0.5 text-right text-xs text-muted">
+                  {fromMin(GRID_START + h * 60)}
+                </div>
+                {DAYS.map((_, d) => (
+                  <div
+                    key={d}
+                    className="relative flex-1 cursor-pointer border-l border-line/60 bg-card transition-colors duration-150 hover:bg-emerald-100/70 dark:hover:bg-emerald-500/10"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      // toggle the half-hour cell containing the click
+                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      const y = e.clientY - rect.top;
+                      const half = y < HOUR_PX / 2 ? 0 : 1;
+                      cellDown(d, h * 2 + half);
+                    }}
+                    onPointerEnter={() => cellEnter(d, h * 2)}
+                    aria-label={`${DAYS[d]} ${fromMin(GRID_START + h * 60)} hour row`}
+                  />
+                ))}
+              </div>
+            ))}
+            {/* exact-time class blocks overlay */}
+            {slots.map((slot) => {
+              const startMin = toMin(slot.start);
+              const endMin = toMin(slot.end);
+              // clip to the 08:00-22:00 grid window
+              const cs = Math.max(GRID_START, startMin);
+              const ce = Math.min(GRID_END, endMin);
+              if (ce <= cs) return null;
+              const top = ((cs - GRID_START) / 60) * HOUR_PX;
+              const height = ((ce - cs) / 60) * HOUR_PX;
+              return (
+                <div
+                  key={`${slot.day}-${slot.start}-${slot.end}`}
+                  className="pointer-events-none absolute z-10 overflow-hidden rounded-md border border-slate-400 bg-slate-500/40 px-1 py-0.5 text-[10px] font-semibold leading-tight text-slate-100 dark:border-slate-500 dark:bg-slate-500/30 dark:text-slate-200"
+                  style={{
+                    top: `${top + 33}px`, // below the sticky header
+                    left: `calc(3.5rem + ${slot.day} * (100% - 3.5rem) / 7)`,
+                    width: `calc((100% - 3.5rem) / 7 - 2px)`,
+                    height: `${height - 2}px`,
+                  }}
+                  title={`${slot.start}–${slot.end}${slot.label ? ` · ${slot.label}` : ""}`}
+                >
+                  {height >= 44 && (
+                    <span className="block truncate">
+                      {slot.label ?? `${slot.start}–${slot.end}`}
+                    </span>
+                  )}
+                  {height >= 60 && (
+                    <span className="block truncate font-normal opacity-80">
+                      {slot.start}–{slot.end}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -910,7 +960,7 @@ export default function Timetable() {
           <button
             onClick={save}
             disabled={saving}
-            className="inline-flex h-11 items-center rounded-xl bg-indigo-600 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="inline-flex h-11 items-center rounded-xl bg-accent-strong px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
           >
             {saving ? "Saving and planning…" : "Save and generate my plan"}
           </button>

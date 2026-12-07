@@ -172,14 +172,14 @@ export default function Coach() {
                 setResult(null);
               }}
               aria-pressed={scenarioId === s.id}
-              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              className={`rounded-2xl border p-4 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
                 scenarioId === s.id
-                  ? "border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/10"
-                  : "border-line bg-card hover:border-indigo-300 dark:hover:border-indigo-600"
+                  ? "border-accent bg-accent-soft dark:border-accent dark:bg-accent-soft"
+                  : "border-line bg-card hover:border-accent dark:hover:border-accent-strong"
               }`}
             >
               <span className="text-sm font-semibold text-ink">{s.title}</span>
-              <p className="mt-1 line-clamp-2 text-xs text-muted">{s.situation}</p>
+              <p className="mt-1 line-clamp-2 text-[13px] text-muted">{s.situation}</p>
             </button>
           ))}
         </div>
@@ -205,7 +205,7 @@ export default function Coach() {
               Your reply
             </label>
             <span
-              className={`text-xs ${
+              className={`text-[13px] font-medium ${
                 tooLong
                   ? "font-semibold text-rose-600 dark:text-rose-400"
                   : "text-muted"
@@ -221,13 +221,13 @@ export default function Coach() {
             rows={7}
             maxLength={1600}
             placeholder="Type your reply here…"
-            className="mt-2 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="mt-2 w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-base text-ink placeholder:text-muted/60 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
               onClick={submit}
               disabled={loading || tooShort || tooLong}
-              className="inline-flex h-11 items-center rounded-xl bg-indigo-600 px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="inline-flex h-11 items-center rounded-xl bg-accent-strong px-6 text-sm font-medium text-white transition-colors duration-150 hover:bg-accent-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-strong dark:hover:bg-accent-strong"
             >
               {loading ? "Getting feedback…" : "Get feedback"}
             </button>
@@ -270,15 +270,15 @@ export default function Coach() {
               </h3>
               <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{reply}</p>
             </div>
-            <div className="relative rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-800 dark:bg-indigo-500/10">
+            <div className="relative rounded-xl border border-accent bg-accent-soft p-4 dark:border-accent-strong dark:bg-accent-strong/10">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-accent-strong dark:text-accent">
                   Professional rewrite
                 </h3>
                 <button
                   onClick={copyRewrite}
                   aria-label="Copy rewrite to clipboard"
-                  className="rounded-lg border border-indigo-200 px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition-colors duration-150 hover:bg-indigo-100 dark:border-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
+                  className="rounded-lg border border-accent px-2.5 py-1.5 text-xs font-medium text-accent-strong transition-colors duration-150 hover:bg-accent-soft dark:border-accent-strong dark:text-accent dark:hover:bg-accent-strong/20"
                 >
                   {copied ? "Copied ✓" : "Copy"}
                 </button>
@@ -312,7 +312,7 @@ export default function Coach() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{a.scenario}</p>
-                  <p className="truncate text-xs text-muted">{a.feedback}</p>
+                  <p className="truncate text-[13px] text-muted">{a.feedback}</p>
                 </div>
                 <span className="shrink-0 text-xs text-muted">{formatDate(a.created_at)}</span>
               </li>
