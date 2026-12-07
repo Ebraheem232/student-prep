@@ -150,19 +150,39 @@ export default function Timetable() {
     }
   }
 
-  /** Downscale to at most 1600px wide / 4000px tall, re-encode as JPEG (0.85), return data URL. */
+  /**
+   * Downscale to at most 1600px wide / 4000px tall, add white padding
+   * (120px bottom, 20px other sides) and a neutral footer line inside the
+   * bottom padding — the vision model tends to drop the last line of
+   * content, so the footer acts as a decoy after the real last class.
+   * Re-encodes as JPEG (0.85), returns a data URL.
+   */
   async function compressImage(file: File): Promise<string> {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / bitmap.width, 4000 / bitmap.height);
+    const PAD_BOTTOM = 120;
+    const PAD_SIDE = 20;
+    const scale = Math.min(
+      1,
+      1600 / (bitmap.width + 2 * PAD_SIDE),
+      4000 / (bitmap.height + PAD_BOTTOM + PAD_SIDE),
+    );
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
+    const side = Math.round(PAD_SIDE * scale);
+    const bottom = Math.round(PAD_BOTTOM * scale);
     const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = w + 2 * side;
+    canvas.height = h + bottom + side;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("canvas unavailable");
-    ctx.drawImage(bitmap, 0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, side, side, w, h);
     bitmap.close();
+    // decoy footer inside the bottom padding
+    ctx.fillStyle = "#9ca3af";
+    ctx.font = `${Math.max(12, Math.round(14 * scale))}px sans-serif`;
+    ctx.fillText("end of timetable", side, side + h + Math.round(bottom / 2));
     return canvas.toDataURL("image/jpeg", 0.85);
   }
 
@@ -211,7 +231,7 @@ export default function Timetable() {
         .map((t) => `${t.day} ${t.start}-${t.end}`)
         .join(", ");
       setParseNote(
-        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving.` +
+        `We found ${found.length} class block${found.length === 1 ? "" : "s"}. Check them and fix any mistakes before saving. Check that the last class of the week is listed.` +
           (entryList ? ` Transcribed: ${entryList}` : ""),
       );
     } catch (err) {
