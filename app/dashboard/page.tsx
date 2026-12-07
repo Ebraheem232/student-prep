@@ -7,6 +7,7 @@ import { clearSession, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
 import { formatDay } from "@/lib/dateFormat";
+import { formatDuration } from "@/lib/duration";
 import { computePartLabels } from "@/lib/partLabels";
 
 interface Task {
@@ -452,7 +453,7 @@ export default function Dashboard() {
                             {partLabels.partOf.get(t.id)}
                           </span>
                         )}
-                        <span className="text-xs text-muted">{t.effective_hours}h</span>
+                        <span className="text-xs text-muted">{formatDuration(t.effective_hours)}</span>
                         <a
                           href={t.url}
                           target="_blank"
@@ -519,7 +520,7 @@ export default function Dashboard() {
                 Your first session:{" "}
                 <span className="font-medium text-ink">
                   {formatDay(nextTask.date)} {nextTask.start}–{nextTask.end} ·{" "}
-                  {nextTask.title} ({nextTask.effective_hours}h)
+                  {nextTask.title} ({formatDuration(nextTask.effective_hours)})
                 </span>
               </p>
               <a
@@ -592,7 +593,7 @@ export default function Dashboard() {
                           >
                             {t.title}
                           </a>
-                          <span className="text-xs text-muted">{t.effective_hours}h</span>
+                          <span className="text-xs text-muted">{formatDuration(t.effective_hours)}</span>
                         </li>
                       ))}
                     </ul>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseTimetableText } from "@/lib/parseTimetable";
+import { formatDuration } from "@/lib/duration";
 import { computeGaps } from "@/lib/gaps";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -776,11 +777,9 @@ export default function Timetable() {
                 ) : (
                   <ul className="mt-3 space-y-2">
                     {daySlots.map((s) => {
-                      const durMin = toMin(s.end) - toMin(s.start);
-                      const durLabel =
-                        durMin >= 60
-                          ? `${Math.floor(durMin / 60)}h${durMin % 60 ? ` ${durMin % 60}m` : ""}`
-                          : `${durMin}m`;
+                      const durLabel = formatDuration(
+                        (toMin(s.end) - toMin(s.start)) / 60,
+                      );
                       return (
                         <li
                           key={`${s.day}-${s.start}-${s.end}`}

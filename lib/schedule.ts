@@ -186,7 +186,12 @@ export function schedule(
           varietyLimitH,
         );
         if (takeH * 60 < MIN_SESSION_MINUTES) break; // session would be too short
-        const takeMin = Math.round(takeH * 60);
+        // round the session length to 5 minutes so end times stay clean
+        // (no 09:53); keeps the start at the cursor
+        const takeMin = Math.max(
+          MIN_SESSION_MINUTES,
+          Math.round(takeH * 60 / 5) * 5,
+        );
         const end = fromMin(cursorMin + takeMin);
 
         tasks.push({

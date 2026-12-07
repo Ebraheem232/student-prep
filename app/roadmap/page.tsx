@@ -8,6 +8,7 @@ import { computePartLabels } from "@/lib/partLabels";
 import { buildIcs } from "@/lib/ics";
 import CalendarButton from "@/components/CalendarButton";
 import { formatDay, formatWeekRange } from "@/lib/dateFormat";
+import { formatDuration } from "@/lib/duration";
 
 
 
@@ -347,7 +348,7 @@ export default function Roadmap() {
                                   <span className="rounded-full bg-line/50 px-2 py-0.5 text-xs font-medium capitalize text-ink dark:bg-line/40 dark:text-ink">
                                     {t.type}
                                   </span>
-                                  <span className="text-xs text-muted">{t.effective_hours}h</span>
+                                  <span className="text-xs text-muted">{formatDuration(t.effective_hours)}</span>
                                   {t.status === "done" && (
                                     <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                       done
