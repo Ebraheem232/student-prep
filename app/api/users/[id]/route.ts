@@ -1,0 +1,165 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabase } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+const ALLOWED_ROLES = [
+  "AI/ML Engineer",
+  "Software Developer",
+  "Data Analyst",
+  "Cybersecurity Analyst",
+] as const;
+
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: { id: string } },
+) {
+  const userId = params.id;
+  if (!userId || !UUID_RE.test(userId)) {
+    return NextResponse.json(
+      { error: "Invalid user id" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  try {
+    const { data, error } = await getSupabase()
+      .from("users")
+      .select("id, name, email, uni, year, major, target_role, weekly_hours, level")
+      .eq("id", userId)
+      .single();
+    if (error || !data) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404, headers: NO_STORE },
+      );
+    }
+    return NextResponse.json(data, { headers: NO_STORE });
+  } catch (e) {
+    console.error("[api/users/:id] GET failed:", String(e).slice(0, 200));
+    return NextResponse.json(
+      { error: "Could not load profile" },
+      { status: 500, headers: NO_STORE },
+    );
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { id: string } },
+) {
+  const userId = params.id;
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return NextResponse.json(
+      { error: "Invalid user id" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON body" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  // whitelist: only these fields are updatable; email and id are ignored
+  const updates: Partial<{
+    name: string;
+    uni: string;
+    year: number;
+    major: string;
+    target_role: string;
+    weekly_hours: number;
+  }> = {};
+
+  if (typeof body.name === "string") {
+    const name = body.name.trim();
+    if (name.length < 2) {
+      return NextResponse.json(
+        { error: "Name must be at least 2 characters" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    updates.name = name;
+  }
+  if (typeof body.uni === "string") updates.uni = body.uni.trim();
+  if (typeof body.major === "string") updates.major = body.major.trim();
+  if (body.year !== undefined) {
+    const year =
+      typeof body.year === "number"
+        ? body.year
+        : typeof body.year === "string" && body.year !== ""
+          ? Number(body.year)
+          : NaN;
+    if (!Number.isInteger(year) || year < 1 || year > 8) {
+      return NextResponse.json(
+        { error: "Year must be an integer between 1 and 8" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    updates.year = year;
+  }
+  if (typeof body.target_role === "string") {
+    if (!ALLOWED_ROLES.includes(body.target_role as (typeof ALLOWED_ROLES)[number])) {
+      return NextResponse.json(
+        { error: "Target role must be one of the 4 supported roles" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    updates.target_role = body.target_role;
+  }
+  if (body.weekly_hours !== undefined) {
+    const wh =
+      typeof body.weekly_hours === "number"
+        ? body.weekly_hours
+        : typeof body.weekly_hours === "string" && body.weekly_hours !== ""
+          ? Number(body.weekly_hours)
+          : NaN;
+    if (!Number.isFinite(wh) || wh < 1 || wh > 40) {
+      return NextResponse.json(
+        { error: "Weekly hours must be between 1 and 40" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+    updates.weekly_hours = wh;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json(
+      { error: "No updatable fields provided" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+
+  try {
+    const { data, error } = await getSupabase()
+      .from("users")
+      .update(updates)
+      .eq("id", userId)
+      .select("id, name, uni, year, major, target_role, weekly_hours, level")
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404, headers: NO_STORE },
+      );
+    }
+
+    return NextResponse.json(data, { headers: NO_STORE });
+  } catch (e) {
+    console.error("[api/users/:id] PATCH failed:", String(e).slice(0, 200));
+    return NextResponse.json(
+      { error: "Could not update profile" },
+      { status: 500, headers: NO_STORE },
+    );
+  }
+}

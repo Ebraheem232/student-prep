@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/dashboard", label: "Plan" },
   { href: "/timetable", label: "Timetable" },
   { href: "/coach", label: "Coach" },
+  { href: "/profile", label: "Profile" },
 ];
 
 export default function Navbar() {

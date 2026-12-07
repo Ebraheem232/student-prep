@@ -1,0 +1,323 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getUserId, setUserId } from "@/lib/session";
+
+const ROLES = [
+  {
+    id: "Software Developer",
+    label: "Software Developer",
+    icon: <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 5l-2 14" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  },
+  {
+    id: "AI/ML Engineer",
+    label: "AI/ML Engineer",
+    icon: <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" strokeWidth="2" strokeLinecap="round" />,
+  },
+  {
+    id: "Data Analyst",
+    label: "Data Analyst",
+    icon: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" strokeWidth="2" strokeLinecap="round" />,
+  },
+  {
+    id: "Cybersecurity Analyst",
+    label: "Cybersecurity Analyst",
+    icon: <path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3zM9 12l2 2 4-4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+  },
+];
+
+interface ProfileData {
+  name: string;
+  email: string;
+  uni: string;
+  year: string;
+  major: string;
+  target_role: string;
+  weekly_hours: string;
+}
+
+const inputClass =
+  "w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-ink placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30";
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const [form, setForm] = useState<ProfileData | null>(null);
+  const [original, setOriginal] = useState<ProfileData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [needsRegen, setNeedsRegen] = useState(false);
+
+  useEffect(() => {
+    const userId = getUserId();
+    if (!userId) {
+      router.replace("/onboarding");
+      return;
+    }
+    fetch(`/api/users/${encodeURIComponent(userId)}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
+        const loaded: ProfileData = {
+          name: data.name ?? "",
+          email: data.email ?? "",
+          uni: data.uni ?? "",
+          year: data.year ? String(data.year) : "",
+          major: data.major ?? "",
+          target_role: data.target_role ?? "",
+          weekly_hours: data.weekly_hours ? String(data.weekly_hours) : "",
+        };
+        setForm(loaded);
+        setOriginal(loaded);
+      })
+      .catch(() => setError("Could not load your profile."))
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  function update(field: keyof ProfileData, value: string) {
+    setForm((f) => (f ? { ...f, [field]: value } : f));
+    setSaved(false);
+  }
+
+  async function save() {
+    const userId = getUserId();
+    if (!userId || !form) return;
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          uni: form.uni,
+          year: form.year === "" ? undefined : Number(form.year),
+          major: form.major,
+          target_role: form.target_role,
+          weekly_hours: form.weekly_hours === "" ? undefined : Number(form.weekly_hours),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? `Save failed (${res.status})`);
+        return;
+      }
+      try {
+        setUserId(data.id);
+        window.localStorage.setItem("student-prep:userName", form.name.trim().split(" ")[0]);
+      } catch {
+        // localStorage unavailable
+      }
+      setSaved(true);
+      // role or weekly hours changed -> plan should be regenerated
+      if (
+        original &&
+        (original.target_role !== form.target_role ||
+          original.weekly_hours !== form.weekly_hours)
+      ) {
+        setNeedsRegen(true);
+      }
+    } catch {
+      setError("Network error — could not save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function regenerate() {
+    const userId = getUserId();
+    if (!userId) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      if (res.ok) {
+        router.push("/dashboard");
+      } else {
+        const data = await res.json();
+        setError(data.error ?? "Could not regenerate the plan.");
+      }
+    } catch {
+      setError("Network error — could not regenerate the plan.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return <p className="text-sm text-muted">Loading your profile…</p>;
+  }
+
+  return (
+    <div className="mx-auto max-w-xl py-4">
+      <div className="rounded-2xl border border-line bg-card p-6 shadow-sm dark:shadow-none sm:p-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Your profile</h1>
+        <p className="mt-2 text-sm text-muted">
+          Your email is your account identity and where your plan is sent — it
+          can&apos;t be changed here.
+        </p>
+
+        {error && (
+          <div role="alert" className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+        {saved && (
+          <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            Profile saved.
+          </div>
+        )}
+
+        {form && (
+          <form
+            className="mt-6 space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="p-name" className="mb-1.5 block text-sm font-medium text-ink">
+                  Full name
+                </label>
+                <input
+                  id="p-name"
+                  required
+                  minLength={2}
+                  value={form.name}
+                  onChange={(e) => update("name", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="p-email" className="mb-1.5 block text-sm font-medium text-ink">
+                  Email (read-only)
+                </label>
+                <input
+                  id="p-email"
+                  type="email"
+                  value={form.email}
+                  readOnly
+                  aria-readonly="true"
+                  className={`${inputClass} cursor-not-allowed text-muted`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="p-uni" className="mb-1.5 block text-sm font-medium text-ink">
+                  University
+                </label>
+                <input
+                  id="p-uni"
+                  value={form.uni}
+                  onChange={(e) => update("uni", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="p-year" className="mb-1.5 block text-sm font-medium text-ink">
+                  Year of study
+                </label>
+                <select
+                  id="p-year"
+                  value={form.year}
+                  onChange={(e) => update("year", e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Select year
+                  </option>
+                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                    <option key={y} value={y}>
+                      Year {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="p-major" className="mb-1.5 block text-sm font-medium text-ink">
+                  Major
+                </label>
+                <input
+                  id="p-major"
+                  value={form.major}
+                  onChange={(e) => update("major", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <fieldset>
+              <legend className="mb-1.5 block text-sm font-medium text-ink">
+                Target role
+              </legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {ROLES.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => update("target_role", r.id)}
+                    aria-pressed={form.target_role === r.id}
+                    className={`flex min-h-11 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      form.target_role === r.id
+                        ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
+                        : "border-line bg-card text-ink hover:border-indigo-300 dark:hover:border-indigo-600"
+                    }`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" aria-hidden="true">
+                      {r.icon}
+                    </svg>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="max-w-48">
+              <label htmlFor="p-hours" className="mb-1.5 block text-sm font-medium text-ink">
+                Weekly study hours (1–40)
+              </label>
+              <input
+                id="p-hours"
+                type="number"
+                required
+                min={1}
+                max={40}
+                value={form.weekly_hours}
+                onChange={(e) => update("weekly_hours", e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            >
+              {saving ? "Saving…" : "Save profile"}
+            </button>
+          </form>
+        )}
+
+        {needsRegen && (
+          <button
+            onClick={regenerate}
+            disabled={saving}
+            className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 transition-colors duration-150 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-indigo-600 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+          >
+            Regenerate my plan with the new settings
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
