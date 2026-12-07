@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { clearSession, getUserId, getUserName } from "@/lib/session";
 import { buildIcs } from "@/lib/ics";
+import { computePartLabels } from "@/lib/partLabels";
 
 interface Task {
   id: string;
+  resourceId: string;
   date: string;
   start: string;
   end: string;
@@ -54,6 +56,15 @@ export default function Dashboard() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [exportScope, setExportScope] = useState<"week" | "all">("all");
+
+  const partLabels = useMemo(
+    () =>
+      computePartLabels(
+        tasks.map((t) => ({ id: t.id, resourceId: t.resourceId, date: t.date, start: t.start })),
+      ),
+    [tasks],
+  );
 
   // "today" in Asia/Kuala_Lumpur, computed on the client via Intl
   const klToday = useMemo(() => {
@@ -262,9 +273,25 @@ export default function Dashboard() {
 
   /** Download upcoming todo tasks as a .ics file (client-side only). */
   function downloadIcs() {
-    const todo = tasks.filter((t) => t.status === "todo");
+    let todo = tasks.filter((t) => t.status === "todo");
+    if (exportScope === "week") {
+      const [y, m, d] = (today ?? "").split("-").map(Number);
+      const weekStart = (() => {
+        if (!y) return "";
+        const ms = Date.UTC(y, m - 1, d);
+        const dow = (new Date(ms).getUTCDay() + 6) % 7;
+        return new Date(ms - dow * 86400000).toISOString().slice(0, 10);
+      })();
+      const weekEnd = weekStart
+        ? new Date(new Date(weekStart + "T00:00:00Z").getTime() + 7 * 86400000).toISOString().slice(0, 10)
+        : "";
+      todo = todo.filter((t) => t.date >= weekStart && t.date < weekEnd);
+    }
     if (todo.length === 0) return;
-    const ics = buildIcs(todo, new Date());
+    const ics = buildIcs(
+      todo.map((t) => ({ ...t })),
+      new Date(),
+    );
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -299,10 +326,26 @@ export default function Dashboard() {
             {busy === "email" ? "Sending…" : "Email my action plan"}
           </button>
           <div>
+            <div className="flex rounded-xl border border-line bg-card p-1 text-xs" role="group" aria-label="Calendar export scope">
+              {(["week", "all"] as const).map((sc) => (
+                <button
+                  key={sc}
+                  onClick={() => setExportScope(sc)}
+                  aria-pressed={exportScope === sc}
+                  className={`min-h-9 rounded-lg px-3 py-1.5 font-medium transition-colors duration-150 ${
+                    exportScope === sc
+                      ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {sc === "week" ? "This week" : "All 4 weeks"}
+                </button>
+              ))}
+            </div>
             <button
               onClick={() => downloadIcs()}
               disabled={tasks.filter((t) => t.status === "todo").length === 0}
-              className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+              className="mt-2 min-h-11 w-full rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
             >
               Add to calendar
             </button>
@@ -458,6 +501,11 @@ export default function Dashboard() {
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-muted dark:bg-slate-700/60 dark:text-slate-300">
                           {t.type}
                         </span>
+                        {partLabels.partOf.get(t.id) && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-muted dark:bg-slate-700/60 dark:text-slate-300">
+                            {partLabels.partOf.get(t.id)}
+                          </span>
+                        )}
                         <span className="text-xs text-muted">{t.effective_hours}h</span>
                         <a
                           href={t.url}

@@ -1,5 +1,6 @@
 export interface IcsTask {
   id: string;
+  resourceId: string;
   date: string; // ISO "YYYY-MM-DD"
   start: string; // "HH:MM"
   end: string; // "HH:MM"
@@ -36,10 +37,22 @@ export function foldLine(line: string): string {
   return out.join("\r\n") + "\r\n";
 }
 
+/** "Part i of n" for a task, computed from ordered sessions of its resource. */
+function partLabel(task: IcsTask, all: IcsTask[]): string | null {
+  const sessions = all
+    .filter((t) => t.resourceId === task.resourceId)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const n = sessions.length;
+  if (n <= 1) return null;
+  const i = sessions.findIndex((t) => t.id === task.id) + 1;
+  return `part ${i}/${n}`;
+}
+
 /**
  * Build a complete VCALENDAR string for the given tasks.
  * Times use TZID=Asia/Kuala_Lumpur; the embedded VTIMEZONE defines
  * UTC+8 with no DST. `now` (ISO or Date) is used for DTSTAMP.
+ * Each VEVENT carries a 10-minute DISPLAY VALARM and a URL property.
  */
 export function buildIcs(tasks: IcsTask[], now: Date | string): string {
   const stamp = (now instanceof Date ? now : new Date(now))
@@ -65,14 +78,22 @@ export function buildIcs(tasks: IcsTask[], now: Date | string): string {
   ];
 
   for (const t of tasks) {
+    const part = partLabel(t, tasks);
+    const summary = `Study: ${t.title}${part ? ` (${part})` : ""}`;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${t.id}@student-prep`,
       `DTSTAMP:${stamp}`,
       `DTSTART;TZID=Asia/Kuala_Lumpur:${t.date.replace(/-/g, "")}T${t.start.replace(":", "")}00`,
       `DTEND;TZID=Asia/Kuala_Lumpur:${t.date.replace(/-/g, "")}T${t.end.replace(":", "")}00`,
-      `SUMMARY:Study: ${escapeText(t.title)}`,
-      `DESCRIPTION:${escapeText(`${t.title} (${t.type}) — ${t.url}`)}`,
+      `SUMMARY:${escapeText(summary)}`,
+      `URL:${t.url}`,
+      `DESCRIPTION:${escapeText(`${t.title} (${t.type})${part ? ` — ${part}` : ""} — ${t.url}`)}`,
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Study session reminder",
+      "TRIGGER:-PT10M",
+      "END:VALARM",
       "END:VEVENT",
     );
   }
