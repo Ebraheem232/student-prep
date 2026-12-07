@@ -144,6 +144,12 @@ export async function PATCH(
         { status: 400, headers: NO_STORE },
       );
     }
+    if (!Number.isInteger(wh)) {
+      return NextResponse.json(
+        { error: "Weekly hours must be a whole number" },
+        { status: 400, headers: NO_STORE },
+      );
+    }
     updates.weekly_hours = wh;
   }
   if (typeof body.include_weekends === "boolean") {

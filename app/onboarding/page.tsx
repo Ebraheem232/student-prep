@@ -78,16 +78,28 @@ export default function Onboarding() {
     if (field === "target_role" && form.target_role === "") return "Pick a role";
     if (field === "weekly_hours" && !(Number(form.weekly_hours) >= 1 && Number(form.weekly_hours) <= 40))
       return "Between 1 and 40";
+    if (field === "weekly_hours" && !Number.isInteger(Number(form.weekly_hours)))
+      return "Whole numbers only";
     return null;
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (form.password !== form.confirm) {
-      setError("Passwords don't match");
-      return;
-    }
+    // validate in the browser: surface every field error, no API call
+    setTouched({
+      name: true,
+      email: true,
+      password: true,
+      confirm: true,
+      year: true,
+      target_role: true,
+      weekly_hours: true,
+    });
+    const hasError = (
+      ["name", "email", "password", "confirm", "year", "target_role", "weekly_hours"] as const
+    ).some((f) => fieldError(f) !== null);
+    if (hasError || form.password !== form.confirm) return;
     setLoading(true);
     try {
       const res = await fetch("/api/users", {
@@ -326,6 +338,7 @@ export default function Onboarding() {
               required
               min={1}
               max={40}
+              step={1}
               value={form.weekly_hours}
               onChange={(e) => update("weekly_hours", e.target.value)}
               onBlur={() => setTouched((t) => ({ ...t, weekly_hours: true }))}

@@ -324,6 +324,7 @@ export default function ProfilePage() {
                 required
                 min={1}
                 max={40}
+                step={1}
                 value={form.weekly_hours}
                 onChange={(e) => update("weekly_hours", e.target.value)}
                 className={inputClass}

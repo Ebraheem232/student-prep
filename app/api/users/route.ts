@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
         : NaN;
   if (!Number.isFinite(weeklyHours) || weeklyHours < 1 || weeklyHours > 40) {
     errors.push("Weekly hours must be between 1 and 40");
+  } else if (!Number.isInteger(weeklyHours)) {
+    errors.push("Weekly hours must be a whole number");
   }
   const pwError = passwordError(password);
   if (pwError) errors.push(pwError);
