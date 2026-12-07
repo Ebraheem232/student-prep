@@ -7,8 +7,8 @@ export const revalidate = 0;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DAY_START = "08:00";
-const DAY_END = "22:00";
+const DAY_START = "06:00";
+const DAY_END = "23:00";
 const MAX_SLOTS = 100;
 
 function toMin(t: string): number {

@@ -75,6 +75,40 @@ describe("computeGaps", () => {
     const gaps = computeGaps([{ day: 5, start: "08:00", end: "22:00" }]);
     expect(gaps.filter((g) => g.day === 5)).toHaveLength(0);
   });
+
+  it("handles exact (non-30-minute) boundaries: no gap between 08:30-10:30 and 10:45-12:45", () => {
+    // 10:30-10:45 is only 15 minutes -> below minGap, dropped
+    const gaps = computeGaps([
+      { day: 0, start: "08:30", end: "10:30" },
+      { day: 0, start: "10:45", end: "12:45" },
+    ]);
+    const monday = gaps.filter((g) => g.day === 0);
+    expect(monday).toEqual([
+      { day: 0, start: "08:00", end: "08:30", minutes: 30 },
+      { day: 0, start: "12:45", end: "22:00", minutes: 555 },
+    ]);
+  });
+
+  it("keeps exactly a 30-minute gap (12:45-13:15)", () => {
+    const gaps = computeGaps([
+      { day: 1, start: "08:00", end: "12:45" },
+      { day: 1, start: "13:15", end: "17:00" },
+    ]);
+    const tuesday = gaps.filter((g) => g.day === 1);
+    expect(tuesday).toContainEqual({ day: 1, start: "12:45", end: "13:15", minutes: 30 });
+  });
+
+  it("computes exact-minute gaps: 10:30-10:45 (15 min) is dropped, 10:30-11:00 (30 min) kept", () => {
+    expect(
+      computeGaps([{ day: 2, start: "08:00", end: "10:30" }, { day: 2, start: "10:45", end: "22:00" }])
+        .filter((g) => g.day === 2),
+    ).toEqual([]); // 15-min sliver dropped, day fully busy
+
+    expect(
+      computeGaps([{ day: 3, start: "08:00", end: "10:30" }, { day: 3, start: "11:00", end: "22:00" }])
+        .filter((g) => g.day === 3),
+    ).toEqual([{ day: 3, start: "10:30", end: "11:00", minutes: 30 }]);
+  });
 });
 
 describe("Asia/Kuala_Lumpur timezone (Vercel runs UTC)", () => {

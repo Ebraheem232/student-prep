@@ -9,8 +9,8 @@ export const maxDuration = 30;
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const VISION_MODEL = process.env.ILMU_VISION_MODEL ?? "ilmu-vision-v1.3";
-const DAY_START = "08:00";
-const DAY_END = "22:00";
+const DAY_START = "06:00";
+const DAY_END = "23:00";
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const RATE_LIMIT = 5; // per user per hour
 
@@ -71,16 +71,6 @@ function parseTime12h(t: string): number | null {
   return h * 60 + min;
 }
 
-/** Round down to the nearest 30 minutes. */
-function roundDown30(m: number): number {
-  return Math.floor(m / 30) * 30;
-}
-
-/** Round up to the nearest 30 minutes. */
-function roundUp30(m: number): number {
-  return Math.ceil(m / 30) * 30;
-}
-
 interface TranscribedEntry {
   day: string;
   start: string;
@@ -93,7 +83,7 @@ interface NormalizedSlot {
   end_time: string;
 }
 
-/** Two-step normalization: 12h->24h, day map, start down / end up, clamp, drop, merge. */
+/** Two-step normalization: 12h->24h, day map, exact minutes, clamp, drop, merge. */
 function normalizeEntries(rawEntries: TranscribedEntry[]): {
   slots: NormalizedSlot[];
   transcribed: { day: string; start: string; end: string }[];
@@ -118,13 +108,10 @@ function normalizeEntries(rawEntries: TranscribedEntry[]): {
       continue;
     }
     transcribed.push({ day: e.day, start: e.start, end: e.end });
-    // round START down, END up (so the class block always covers the real time)
-    const rs = roundDown30(startMin);
-    const re = roundUp30(endMin);
-    // clamp into the 08:00-22:00 window
-    const cs = Math.max(dayStart, Math.min(dayEnd, rs));
-    const ce = Math.max(dayStart, Math.min(dayEnd, re));
-    if (ce - cs < 30) {
+    // exact minutes, no rounding; clamp into the day window
+    const cs = Math.max(dayStart, Math.min(dayEnd, startMin));
+    const ce = Math.max(dayStart, Math.min(dayEnd, endMin));
+    if (ce - cs <= 0) {
       dropped++;
       continue;
     }
