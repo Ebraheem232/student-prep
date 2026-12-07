@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/db";
+import { hashPassword, passwordError } from "@/lib/password";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+const NO_STORE = { "Cache-Control": "no-store" };
 
 const ALLOWED_ROLES = [
   "AI/ML Engineer",
@@ -20,7 +23,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON body" },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      { status: 400, headers: NO_STORE },
     );
   }
 
@@ -31,6 +34,7 @@ export async function POST(req: NextRequest) {
   const major = typeof body.major === "string" ? body.major.trim() : "";
   const targetRole = typeof body.target_role === "string" ? body.target_role : "";
   const weeklyHoursRaw = body.weekly_hours;
+  const password = typeof body.password === "string" ? body.password : "";
 
   const errors: string[] = [];
   if (name.length < 2) errors.push("Name must be at least 2 characters");
@@ -56,47 +60,69 @@ export async function POST(req: NextRequest) {
   if (!Number.isFinite(weeklyHours) || weeklyHours < 1 || weeklyHours > 40) {
     errors.push("Weekly hours must be between 1 and 40");
   }
+  const pwError = passwordError(password);
+  if (pwError) errors.push(pwError);
 
   if (errors.length > 0) {
     return NextResponse.json(
       { error: errors.join("; ") },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      { status: 400, headers: NO_STORE },
     );
   }
 
   try {
-    const { data, error } = await getSupabase()
+    const sb = getSupabase();
+
+    // signup only: an existing email must never be upserted or leak its id
+    const { data: existing } = await sb
       .from("users")
-      .upsert(
-        {
-          name,
-          email,
-          uni,
-          year: year as number,
-          major,
-          target_role: targetRole,
-          weekly_hours: weeklyHours as number,
-        },
-        { onConflict: "email" },
-      )
-      .select("id, email")
+      .select("id")
+      .eq("email", email)
+      .maybeSingle();
+    if (existing) {
+      return NextResponse.json(
+        { error: "An account with this email already exists. Please log in." },
+        { status: 409, headers: NO_STORE },
+      );
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    const { data, error } = await sb
+      .from("users")
+      .insert({
+        name,
+        email,
+        uni,
+        year: year as number,
+        major,
+        target_role: targetRole,
+        weekly_hours: weeklyHours as number,
+        password_hash: passwordHash,
+      })
+      .select("id, email, name")
       .single();
 
-    if (error) throw error;
+    if (error) {
+      // unique race on concurrent signups
+      if (error.code === "23505") {
+        return NextResponse.json(
+          { error: "An account with this email already exists. Please log in." },
+          { status: 409, headers: NO_STORE },
+        );
+      }
+      throw error;
+    }
 
     return NextResponse.json(
-      { user_id: data.id, email: data.email },
-      { status: 201, headers: { "Cache-Control": "no-store" } },
+      { user_id: data.id, email: data.email, name: data.name },
+      { status: 201, headers: NO_STORE },
     );
   } catch (e) {
-    console.error("[api/users] upsert failed:", e);
-    const message =
-      e && typeof e === "object" && "message" in e
-        ? String((e as { message?: unknown }).message)
-        : "Unexpected error";
+    console.error("[api/users] signup failed:", String(e).slice(0, 200));
     return NextResponse.json(
-      { error: `Could not save user: ${message}` },
-      { status: 500, headers: { "Cache-Control": "no-store" } },
+      { error: "Could not create the account" },
+      { status: 500, headers: NO_STORE },
     );
   }
 }
