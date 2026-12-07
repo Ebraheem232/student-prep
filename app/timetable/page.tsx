@@ -403,7 +403,6 @@ export default function Timetable() {
     setSlots(next);
     setImportDialog(null);
     setView("list");
-    const n = next.length;
     const skippedNote =
       mode === "add" && skipped > 0 ? ` ${skipped} overlapping class${skipped === 1 ? "" : "es"} skipped.` : "";
     setParseNote(
