@@ -20,7 +20,7 @@ export default function CalendarButton({ disabled, onDownload }: CalendarButtonP
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="relative flex flex-col">
+    <div className="relative flex flex-col items-start">
       <div className="relative flex">
         <button
           onClick={() => onDownload("week")}
@@ -83,7 +83,7 @@ export default function CalendarButton({ disabled, onDownload }: CalendarButtonP
           </>
         )}
       </div>
-      <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
+      <span className="pointer-events-none mt-1 text-xs leading-4 text-muted">
         Download your sessions for Google/Apple/Outlook calendar
       </span>
     </div>

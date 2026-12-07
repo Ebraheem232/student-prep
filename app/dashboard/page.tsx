@@ -342,7 +342,7 @@ export default function Dashboard() {
           <p className="mt-1 text-xs text-muted">All times are Malaysia time (Asia/Kuala_Lumpur).</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <button
               onClick={regenerate}
               disabled={busy !== null}
@@ -351,11 +351,11 @@ export default function Dashboard() {
             >
               {busy === "regen" ? "Regenerating…" : "Regenerate plan"}
             </button>
-            <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
+            <span className="pointer-events-none mt-1 text-xs leading-4 text-muted">
               Rebuild your 4-week plan from your current timetable and settings
             </span>
           </span>
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <button
               onClick={emailPlan}
               disabled={busy !== null}
@@ -364,7 +364,7 @@ export default function Dashboard() {
             >
               {busy === "email" ? "Sending…" : "Email my plan"}
             </button>
-            <span className="pointer-events-none mt-1 text-center text-xs leading-4 text-muted">
+            <span className="pointer-events-none mt-1 text-xs leading-4 text-muted">
               Send this plan to your email
             </span>
           </span>
