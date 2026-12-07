@@ -78,6 +78,32 @@ export default function Dashboard() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? `Load failed (${res.status})`);
         setTasks(data.tasks ?? []);
+        return data.tasks ?? [];
+      })
+      .then(async (tasks) => {
+        // H3: weekly-hours explanation from the profile + task totals, so the
+        // note shows after the FIRST plan generation too, not only Regenerate
+        try {
+          const me = await fetch("/api/me").then((r) => (r.ok ? r.json() : null));
+          if (!me?.userId) return;
+          const prof = await fetch(`/api/users/${encodeURIComponent(me.userId)}`).then((r) =>
+            r.ok ? r.json() : null,
+          );
+          const weeklyHours = prof?.weekly_hours;
+          if (!weeklyHours || !tasks.length) return;
+          const totalHours = tasks.reduce(
+            (sum: number, t: { effective_hours: number }) => sum + t.effective_hours,
+            0,
+          );
+          const scheduledPerWeek = totalHours / 4;
+          if (scheduledPerWeek + 0.05 < weeklyHours) {
+            setSpreadNote(
+              `Your plan has ${totalHours.toFixed(1)}h of content, so we've scheduled about ${scheduledPerWeek.toFixed(1)}h/week across 4 weeks (you chose ${weeklyHours}h/week).`,
+            );
+          }
+        } catch {
+          // note is non-critical
+        }
       })
       .catch(() => setError("Could not load your plan. Check your connection and retry."))
       .finally(() => {
