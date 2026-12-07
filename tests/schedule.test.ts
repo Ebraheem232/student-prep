@@ -217,23 +217,40 @@ describe("schedule", () => {
       MONDAY,
       "Software Developer",
     );
-    // order preserved across sessions: course, lab, article (split into 2
-    // sessions by the 2h cap), video
+    // order preserved: course (1h), lab (1.5h), article (1h; the remaining
+    // 0.5h is below the 45-min session minimum and moves to a later gap),
+    // video (1.25h)
     expect(tasks.map((t) => t.resourceId)).toEqual([
       "course1",
       "lab1",
-      "article1",
       "article1",
       "video1",
     ]);
   });
 
-  it("does not place tasks in gaps shorter than 30 minutes", () => {
+  it("does not place tasks in gaps shorter than 45 minutes", () => {
     const gaps: Gap[] = [
       { day: 0, start: "14:00", end: "14:20", minutes: 20 },
     ];
     const tasks = schedule([makeResource("r", "course", 1)], gaps, 40, MONDAY, "Software Developer");
     expect(tasks).toHaveLength(0);
+  });
+
+  it("skips a 30-minute gap but places a task in a 45-minute gap", () => {
+    // 30-min gap: too short for the 45-min minimum session
+    const shortGap: Gap[] = [{ day: 0, start: "14:00", end: "14:30", minutes: 30 }];
+    expect(schedule([makeResource("a", "course", 1)], shortGap, 40, MONDAY, "Software Developer")).toHaveLength(0);
+
+    // 45-min gap: exactly at the minimum, gets a 45-min session
+    const okGap: Gap[] = [{ day: 0, start: "14:00", end: "14:45", minutes: 45 }];
+    const tasks = schedule([makeResource("b", "course", 1)], okGap, 40, MONDAY, "Software Developer");
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+      date: "2026-12-07",
+      start: "14:00",
+      end: "14:45",
+      effectiveHours: 0.75,
+    });
   });
 
   it("skips resources whose effective hours are fully done, keeps partially-done ones", () => {

@@ -81,6 +81,8 @@ export function schedule(
   const DAILY_CAP_HOURS = 3;
   /** Max length of a single study session. */
   const MAX_SESSION_HOURS = 2;
+  /** Minimum study session / free-gap length used for placing tasks. */
+  const MIN_SESSION_MINUTES = 45;
 
   const days = daysFromGaps(gaps, startDate);
   // weekly consumption keyed by ISO week start (Monday) date string;
@@ -111,7 +113,7 @@ export function schedule(
         const cursorMin = toMin(cursor);
         const gapEndMin = toMin(gapEnd);
         const freeMin = gapEndMin - cursorMin;
-        if (freeMin < 30) break; // need >= 30 min to place anything
+        if (freeMin < MIN_SESSION_MINUTES) break; // gap too short for a session
 
         const takeH = Math.min(
           item.remaining,
@@ -119,7 +121,7 @@ export function schedule(
           budget,
           MAX_SESSION_HOURS,
         );
-        if (takeH < 0.5) break; // respect caps: stop if under 30 min allowed
+        if (takeH * 60 < MIN_SESSION_MINUTES) break; // session would be too short
         const takeMin = Math.round(takeH * 60);
         const end = fromMin(cursorMin + takeMin);
 
@@ -135,7 +137,7 @@ export function schedule(
         if (item.remaining <= 0) pool.shift();
         cursor = end;
         budget -= takeH;
-        if (budget < 0.5) break; // daily or weekly cap exhausted for this day
+        if (budget * 60 < MIN_SESSION_MINUTES) break; // not enough left today for a session
       }
     }
     // done hours + this day's placements = total consumed this week
