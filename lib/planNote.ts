@@ -61,5 +61,5 @@ export function buildPlanNote(args: {
   if (maxFullWeek + 0.05 < weeklyHours) {
     return `You asked for ${weeklyHours}h/week; your free time fits about ${maxFullWeek.toFixed(1)}h/week.`;
   }
-  return `At ${weeklyHours}h/week you'll cover ${placedHours.toFixed(0)}h of the ${totalAvailable.toFixed(0)}h ${targetRole} content in 4 weeks.`;
+  return `At ${weeklyHours}h/week you'll cover ${placedHours.toFixed(0)}h of the ${totalAvailable.toFixed(0)}h ${targetRole} content in the next 4 weeks.`;
 }

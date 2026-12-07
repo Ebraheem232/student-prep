@@ -58,10 +58,12 @@ export default function Login() {
       } catch {
         // localStorage unavailable
       }
-      // go to the dashboard if the user has tasks, else the timetable
+      // go to the dashboard if the user has tasks, else the timetable;
+      // refresh first so the middleware sees the fresh session cookie
       const tasksRes = await fetch("/api/tasks");
       const tasksData = await tasksRes.json().catch(() => ({}));
-      router.push(tasksData.tasks?.length > 0 ? "/dashboard" : "/timetable");
+      router.refresh();
+      router.replace(tasksData.tasks?.length > 0 ? "/dashboard" : "/timetable");
     } catch {
       setError("Network error — is the server running?");
     } finally {

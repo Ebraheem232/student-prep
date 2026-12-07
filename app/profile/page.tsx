@@ -369,7 +369,7 @@ export default function ProfilePage() {
               />
               {contentHours !== null && (
                 <p className="mt-1 text-xs text-muted">
-                  Your track has about {contentHours.toFixed(0)}h of content.
+                  Your {form.target_role || "current"} track has about {contentHours.toFixed(0)}h of content.
                 </p>
               )}
             </div>

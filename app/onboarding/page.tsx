@@ -132,7 +132,10 @@ export default function Onboarding() {
       } catch {
         // localStorage unavailable
       }
-      router.push("/timetable");
+      // refresh so the middleware sees the fresh session cookie, then land
+      // on the timetable (avoids a cached logged-out redirect)
+      router.refresh();
+      router.replace("/timetable");
     } catch {
       setError("Network error — is the server running?");
     } finally {

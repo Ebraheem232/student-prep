@@ -119,12 +119,14 @@ export function schedule(
   // free gaps/daily cap, the UI explains that separately.
   const weeklyTarget = Math.max(45 / 60, weeklyHours);
 
-  /** Max effective study hours placed on any single day. */
-  const DAILY_CAP_HOURS = 3;
+  /** Hard max hours on any single day, whatever the weekly hours. */
+  const ABSOLUTE_DAILY_CAP_HOURS = 6;
   /** Max length of a single study session. */
   const MAX_SESSION_HOURS = 2;
   /** Minimum study session / free-gap length used for placing tasks. */
   const MIN_SESSION_MINUTES = 45;
+  /** A resource's last bit (< 45 min) may still be placed as a 30-min session. */
+  const REMAINDER_MINUTES = 30;
   /** Max hours a single resource may take in one week when others are unfinished. */
   const MAX_HOURS_PER_RESOURCE_PER_WEEK = 4;
 
@@ -136,9 +138,7 @@ export function schedule(
   // hours already placed per resource in the current week (for the variety cap)
   const weekResourceHours = new Map<string, number>();
 
-  // when weekends/holidays are included, spread each week's remaining
-  // budget across the week's remaining days WITH free time (Mon-Sun plus
-  // holidays), at least one minimum session; unused budget carries forward
+  // usable days (free gaps) per week, for the daily cap and weekend spread
   const usableDays = days.filter((d) => d.gaps.length > 0);
   const remainingUsableByWeek = new Map<string, number>();
   for (const d of usableDays) {
@@ -155,17 +155,30 @@ export function schedule(
 
     // remaining weekly allowance for the rest of this week
     const weekRemaining = weeklyTarget - (weeklyConsumed.get(weekKey) ?? 0);
+    // daily cap: high weekly hours spread across this week's usable days,
+    // at least 3h and never above 6h in one day
+    const usableDaysInWeek = remainingUsableByWeek.get(weekKey) ?? 1;
+    const dailyCap = Math.min(
+      ABSOLUTE_DAILY_CAP_HOURS,
+      Math.max(3, Math.ceil(weeklyTarget / Math.max(1, usableDaysInWeek))),
+    );
     let budget: number;
+    // quantize DOWN to a 5-min multiple so the 45-min session floor can
+    // never overshoot the budget (E1); the lost minutes carry forward via
+    // weekRemaining on the next usable day
+    const quantizeDown = (h: number) => Math.floor(h * 12) / 12;
     if (dayGaps.length === 0) {
       budget = 0; // nothing placeable today
     } else if (includeWeekends) {
       // spread across the remaining usable days of this week
       const daysLeft = remainingUsableByWeek.get(weekKey) ?? 1;
       const share = weekRemaining / daysLeft;
-      budget = Math.min(DAILY_CAP_HOURS, Math.max(MIN_SESSION_MINUTES / 60, share));
+      budget = quantizeDown(Math.min(dailyCap, Math.max(MIN_SESSION_MINUTES / 60, share)));
+      // never below one minimum session on the LAST day of the week
+      if (daysLeft === 1) budget = Math.min(dailyCap, weekRemaining);
     } else {
-      // weekdays only: keep the previous eager fill, capped per day
-      budget = Math.min(weekRemaining, DAILY_CAP_HOURS);
+      // weekdays only: eager fill, capped per day
+      budget = Math.min(weekRemaining, dailyCap);
     }
     const dayBudgetStart = budget;
     // consume this day's share of the weekly spread (only on usable days;
@@ -215,7 +228,6 @@ export function schedule(
         const cursorMin = toMin(cursor);
         const gapEndMin = toMin(gapEnd);
         const freeMin = gapEndMin - cursorMin;
-        if (freeMin < MIN_SESSION_MINUTES) break; // gap too short for a session
 
         // variety: cap the take so this resource lands at most at 4h this
         // week, unless no other unfinished resource is available
@@ -225,6 +237,13 @@ export function schedule(
           ? Math.max(0, MAX_HOURS_PER_RESOURCE_PER_WEEK - weekUsed)
           : Infinity;
 
+        // a resource's LAST bit of content (< 45 min) still gets placed as
+        // its own short session (>= 30 min) so content is never lost;
+        // regular sessions keep the 45-minute minimum
+        const isRemainder = item.remaining * 60 < MIN_SESSION_MINUTES;
+        const minSessionMin = isRemainder ? REMAINDER_MINUTES : MIN_SESSION_MINUTES;
+        if (freeMin < minSessionMin) break; // gap too short for a session
+
         const takeH = Math.min(
           item.remaining,
           freeMin / 60,
@@ -232,24 +251,44 @@ export function schedule(
           MAX_SESSION_HOURS,
           varietyLimitH,
         );
-        if (takeH * 60 < MIN_SESSION_MINUTES) break; // session would be too short
+        // a content remainder is always placeable (padded to 30 min);
+        // a session limited by the remaining BUDGET may also shrink to
+        // 30 min (E1: the last session of the week tops up exactly);
+        // otherwise regular sessions must clear the 45-minute minimum
+        const budgetLimited = budget * 60 < MIN_SESSION_MINUTES && budget * 60 >= REMAINDER_MINUTES;
+        if (!isRemainder && !budgetLimited && takeH * 60 < MIN_SESSION_MINUTES) break;
         // round the session length to 5 minutes so end times stay clean
-        // (no 09:53); keeps the start at the cursor
+        // (no 09:53); keeps the start at the cursor. A remainder is padded
+        // to at least 30 min (the few extra minutes are free, not lost
+        // content). E1: when the day's remaining budget is below the 45-min
+        // minimum, the last session shrinks to the budget instead of
+        // overshooting the weekly target.
+        const budgetFloorMin = Math.max(
+          REMAINDER_MINUTES,
+          Math.ceil(budget * 60 / 5) * 5,
+        );
+        const sessionFloorMin = isRemainder
+          ? REMAINDER_MINUTES
+          : Math.min(MIN_SESSION_MINUTES, budgetFloorMin);
         const takeMin = Math.max(
-          MIN_SESSION_MINUTES,
+          sessionFloorMin,
           Math.round(takeH * 60 / 5) * 5,
         );
         const end = fromMin(cursorMin + takeMin);
 
+        // effective hours follow the SLOT length when the slot is the
+        // smaller of the two (a padded remainder keeps its true content,
+        // but a budget-shrunk session must not over-credit hours)
+        const effectiveH = Math.min(takeH, takeMin / 60);
         tasks.push({
           resourceId: item.id,
           date: date.toString(),
           start: cursor,
           end,
-          effectiveHours: takeH,
+          effectiveHours: effectiveH,
         });
 
-        item.remaining = Math.round((item.remaining - takeH) * 100) / 100;
+        item.remaining = Math.round((item.remaining - effectiveH) * 100) / 100;
         // remove the PLACED item from the pool (it may not be pool[0] —
         // the variety selection picks the least-used resource)
         const idx = pool.indexOf(item);
@@ -258,10 +297,12 @@ export function schedule(
           // rotate for variety: next session prefers a different resource
           pool.push(item);
         }
-        weekResourceHours.set(item.id, (weekResourceHours.get(item.id) ?? 0) + takeH);
+        weekResourceHours.set(item.id, (weekResourceHours.get(item.id) ?? 0) + effectiveH);
         cursor = end;
-        budget -= takeH;
-        if (budget * 60 < MIN_SESSION_MINUTES) break; // not enough left today for a session
+        budget -= effectiveH;
+        // E1: don't overshoot the weekly budget — if the remaining budget
+        // can't host a minimum session, stop for today
+        if (budget * 60 < REMAINDER_MINUTES) break;
       }
     }
     // done hours + this day's placements = total consumed this week

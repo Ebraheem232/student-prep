@@ -109,8 +109,9 @@ describe("schedule", () => {
     expect(total).toBeLessThanOrEqual(8 * 4);
   });
 
-  it("caps any single day at 3 effective hours and sessions at 2 hours", () => {
-    // one 6-hour gap every day, generous weekly cap
+  it("daily cap is dynamic: high weekly hours spread over usable days, max 6h/day", () => {
+    // one 6-hour gap every day (weekdays-only usable: 5 days), 40h/week:
+    // dailyCap = ceil(40/5) = 8 -> clamped to the 6h absolute max
     const gaps: Gap[] = Array.from({ length: 7 }, (_, day) => ({
       day,
       start: "14:00",
@@ -129,13 +130,16 @@ describe("schedule", () => {
       perDay.set(t.date, (perDay.get(t.date) ?? 0) + t.effectiveHours);
     }
     for (const [date, h] of Array.from(perDay)) {
-      expect(h).toBeLessThanOrEqual(3.001);
+      expect(h).toBeLessThanOrEqual(6.001); // absolute daily max
       expect(h).toBeGreaterThan(0);
     }
     // every individual session is at most 2 hours
     for (const t of tasks) {
       expect(t.effectiveHours).toBeLessThanOrEqual(2.001);
     }
+    // the weekly target is respected
+    const week1 = tasks.filter((t) => t.date <= "2026-12-13").reduce((s, t) => s + t.effectiveHours, 0);
+    expect(week1).toBeLessThanOrEqual(40.001);
   });
 
   it("spreads weekly_hours=5 across multiple days on an empty timetable", () => {
@@ -251,10 +255,10 @@ describe("schedule", () => {
     const hoursIn = (tasks: ReturnType<typeof schedule>, upto: string) =>
       tasks.filter((t) => t.date <= upto).reduce((s, t) => s + t.effectiveHours, 0);
 
-    // after 1 week: the 10h user placed their full 10h. The 20h user is
-    // capped by 3h/day x 5 weekdays = 15h (weekends are OFF here).
+    // after 1 week: the 10h user placed their full 10h. The 20h user gets
+    // the dynamic daily cap: ceil(20/5 weekdays) = 4h/day -> full 20h.
     expect(hoursIn(at10, "2026-12-13")).toBeCloseTo(10, 0);
-    expect(hoursIn(at20, "2026-12-13")).toBeCloseTo(15, 0);
+    expect(hoursIn(at20, "2026-12-13")).toBeCloseTo(20, 0);
     // after 2 weeks the 20h user is further ahead than the 10h user
     expect(hoursIn(at20, "2026-12-20")).toBeGreaterThan(hoursIn(at10, "2026-12-20"));
     // never over the weekly cap
@@ -378,19 +382,27 @@ describe("schedule", () => {
   });
 
   it("skips a 30-minute gap but places a task in a 45-minute gap", () => {
-    // 30-min gap: too short for the 45-min minimum session
+    // 30-min gap: too short for the 45-min minimum session (and too short
+    // even for a 30-min remainder session since the gap ends at 30)
     const shortGap: Gap[] = [{ day: 0, start: "14:00", end: "14:30", minutes: 30 }];
     expect(schedule([makeResource("a", "course", 1)], shortGap, 40, MONDAY, "Software Developer")).toHaveLength(0);
 
-    // 45-min gap: exactly at the minimum, gets a 45-min session
+    // 45-min gap: exactly at the minimum, gets a 45-min session; the 15-min
+    // leftover of the 1h resource lands as a 30-min remainder next week
     const okGap: Gap[] = [{ day: 0, start: "14:00", end: "14:45", minutes: 45 }];
     const tasks = schedule([makeResource("b", "course", 1)], okGap, 40, MONDAY, "Software Developer");
-    expect(tasks).toHaveLength(1);
+    expect(tasks).toHaveLength(2);
     expect(tasks[0]).toMatchObject({
       date: "2026-12-07",
       start: "14:00",
       end: "14:45",
       effectiveHours: 0.75,
+    });
+    expect(tasks[1]).toMatchObject({
+      date: "2026-12-14",
+      start: "14:00",
+      end: "14:30",
+      effectiveHours: 0.25,
     });
   });
 
@@ -678,5 +690,63 @@ describe("role-specific resources come first", () => {
     const firstShared = Math.min(order.indexOf("shared-sql"), order.indexOf("shared-python"));
     const lastRoleSpecific = Math.max(order.indexOf("role-tryhackme"), order.indexOf("role-linux"));
     expect(lastRoleSpecific).toBeLessThan(firstShared);
+  });
+});
+
+describe("content loss and exact weekly totals", () => {
+  // weekday gaps 08:00-22:00
+  const gaps: Gap[] = Array.from({ length: 5 }, (_, day) => ({
+    day,
+    start: "08:00",
+    end: "22:00",
+    minutes: 840,
+  }));
+
+  it("no content is lost: small remainders become their own short sessions", () => {
+    // the live bug: SD had 29.5h of content but only 22.1h scheduled because
+    // resources with < 45 min left were skipped and the gap abandoned.
+    // Simulate: several resources whose totals leave awkward remainders.
+    const resources = [
+      makeResource("a", "course", 3.7), // 3.7h
+      makeResource("b", "course", 2.4),
+      makeResource("c", "lab", 1.8),
+      makeResource("d", "article", 1.1),
+      makeResource("e", "video", 1.25),
+      makeResource("f", "course", 0.75),
+    ];
+    const tasks = schedule(resources, gaps, 40, MONDAY, "Software Developer");
+    const total = tasks.reduce((s, t) => s + t.effectiveHours, 0);
+    const expected = 3.7 + 2.4 + 1.8 * 1.5 + 1.1 + 1.25 * 1.25 + 0.75;
+    // invariant: everything (or everything the weekly targets allow) is placed
+    expect(total).toBeCloseTo(expected, 1);
+  });
+
+  it("a tiny resource (< 45 min) is fully scheduled", () => {
+    const tasks = schedule([makeResource("tiny", "course", 0.4)], gaps, 40, MONDAY, "Software Developer");
+    const total = tasks.reduce((s, t) => s + t.effectiveHours, 0);
+    expect(total).toBeCloseTo(0.4, 1);
+    expect(tasks.length).toBeGreaterThan(0);
+    // the calendar slot is at least 30 minutes (padded), even though the
+    // credited effective hours are the true content amount
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    for (const t of tasks) expect(toMin(t.end) - toMin(t.start)).toBeGreaterThanOrEqual(30);
+  });
+
+  it("each week's total equals the weekly hours (no 45-min overshoot)", () => {
+    // 5h/week with all-day gaps: exactly 5.0h per week, not 5.3h/5.75h
+    const tasks = schedule(
+      Array.from({ length: 8 }, (_, i) => makeResource("r" + i, "course", 5)),
+      gaps,
+      5,
+      MONDAY,
+      "Software Developer",
+    );
+    const perWeek = new Map<string, number>();
+    for (const t of tasks) perWeek.set(weekOf(t.date), (perWeek.get(weekOf(t.date)) ?? 0) + t.effectiveHours);
+    for (const [wk, h] of Array.from(perWeek)) {
+      if (wk === weekOf("2027-01-04")) continue; // final partial week
+      expect(h).toBeLessThanOrEqual(5.001);
+      expect(h).toBeGreaterThan(4.0); // and close to the target, not far under
+    }
   });
 });

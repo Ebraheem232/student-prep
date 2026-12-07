@@ -40,7 +40,7 @@ describe("buildPlanNote", () => {
       tasks: t,
       doneHoursByResource: done,
     });
-    expect(note).toContain("At 5h/week you'll cover 25h of the 32h Data Analyst content in 4 weeks");
+    expect(note).toContain("At 5h/week you'll cover 25h of the 32h Data Analyst content in the next 4 weeks");
     expect(note).not.toContain("fits about");
   });
 

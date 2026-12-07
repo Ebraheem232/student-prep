@@ -158,7 +158,8 @@ export default function Roadmap() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">4-week roadmap</h1>
           <p className="mt-1 text-sm text-muted">
-            All times are Malaysia time (Asia/Kuala_Lumpur). Tap a week to expand it.
+            All times are Malaysia time (Asia/Kuala_Lumpur). Your plan for the
+            next 4 weeks — tap a week to expand it.
           </p>
         </div>
         <CalendarButton
@@ -217,9 +218,11 @@ export default function Roadmap() {
         </div>
       ) : (
         <div className="space-y-3">
-          {weeks.map((w) => {
+          {weeks.map((w, wi) => {
             const isCurrent = w.weekStart === currentWeekStart;
             const isOpen = expandAll || w.weekStart === effectiveOpenWeek;
+            // a 5th calendar block (horizon tail) is a partial week
+            const isFinalDays = wi === weeks.length - 1 && wi >= 4;
             const pct =
               w.totalHours > 0
                 ? Math.round((w.doneHours / w.totalHours) * 100)
@@ -269,8 +272,13 @@ export default function Roadmap() {
                       This week
                     </span>
                     <span className="text-base font-semibold text-ink">
-                      {formatWeekRange(w.weekStart)}
+                      {isFinalDays ? "Final days" : formatWeekRange(w.weekStart)}
                     </span>
+                    {isFinalDays && (
+                      <span className="text-sm font-normal text-muted">
+                        ({formatWeekRange(w.weekStart)})
+                      </span>
+                    )}
                   </span>
                   <span className="text-sm text-muted">
                     {w.doneHours.toFixed(1)} of {w.totalHours.toFixed(1)} hours done
