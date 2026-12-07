@@ -33,7 +33,7 @@ export default function Home() {
         </div>
 
         {/* hero preview: Today timeline (recreated from real components) */}
-        <div aria-hidden="true" className="hidden md:block">
+        <div aria-hidden="true" className="mt-8 md:mt-0">
           <div className="rounded-2xl border border-line bg-card p-4 shadow-sm dark:shadow-none">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today · Mon 7 Dec</p>

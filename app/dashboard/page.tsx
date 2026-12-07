@@ -459,7 +459,7 @@ export default function Dashboard() {
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`${t.title} (opens in a new tab)`}
-                          className="ml-auto rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-accent-strong dark:hover:text-accent"
+                          className="ml-auto shrink-0 whitespace-nowrap rounded-lg p-1.5 text-muted transition-colors duration-150 hover:text-accent-strong dark:hover:text-accent"
                         >
                           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                             <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" strokeLinecap="round" strokeLinejoin="round" />
