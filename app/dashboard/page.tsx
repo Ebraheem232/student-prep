@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { getUserId } from "@/lib/session";
+import { buildIcs } from "@/lib/ics";
 
 interface Task {
   id: string;
@@ -232,6 +233,22 @@ export default function Dashboard() {
     return "Good evening";
   }
 
+  /** Download upcoming todo tasks as a .ics file (client-side only). */
+  function downloadIcs() {
+    const todo = tasks.filter((t) => t.status === "todo");
+    if (todo.length === 0) return;
+    const ics = buildIcs(todo, new Date());
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "student-prep-plan.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -254,6 +271,18 @@ export default function Dashboard() {
           >
             {busy === "email" ? "Sending…" : "Email my action plan"}
           </button>
+          <div>
+            <button
+              onClick={() => downloadIcs()}
+              disabled={tasks.filter((t) => t.status === "todo").length === 0}
+              className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-indigo-300 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-indigo-600 dark:hover:text-indigo-400"
+            >
+              Add to calendar
+            </button>
+            <p className="mt-1 text-xs text-muted">
+              Imports into Google Calendar, Apple Calendar and Outlook.
+            </p>
+          </div>
         </div>
       </div>
 
