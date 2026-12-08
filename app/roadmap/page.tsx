@@ -259,7 +259,7 @@ export default function Roadmap() {
                   {isOpen && focus.length > 0 && (
                     <p className="mt-3 text-sm text-muted">
                       <span className="font-semibold text-ink">Focus:</span>{" "}
-                      {focus.map((f) => `${f.title} (${f.hours}h)`).join(" · ")}
+                      {focus.map((f) => `${f.title} (${formatDuration(f.hours)})`).join(" · ")}
                     </p>
                   )}
                 </div>
